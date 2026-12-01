@@ -1,4 +1,4 @@
-# Modevergleich 2.0 – 3D-Prototyp
+# OneFit 2.0 – 3D-Prototyp (früherer Arbeitstitel «Modevergleich»)
 
 Schulischer Demonstrationsprototyp: Preisvergleich über sechs fiktive Modehäuser, persönlicher 3D-Avatar, virtuelle 3D-Anprobe mit farblicher Passformanalyse und regelbasierte Grössenempfehlung.
 

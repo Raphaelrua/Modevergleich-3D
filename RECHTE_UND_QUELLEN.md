@@ -64,13 +64,13 @@
 
 ## 8. Fiktive Modehäuser, Marken und Produkte
 
-- **Modehäuser** (vorläufige Demo-Namen): Veylora, Kavelli, Orelune, Nivaro, Sorevia, Tavelle. Interne neutrale IDs: `SHOP_A` bis `SHOP_F` (Namen zentral in `data/products.js` austauschbar).
-- **Kleidungsmarken** (vorläufige Fantasienamen): Veloria, Avenor, Elvane, Noveya, Solenne, Carvyn, Lurevia, Arvello, Pedora.
-- Die Namen wurden bewusst nicht an bekannte Händler angelehnt. **Offener Punkt – nicht geprüft:** Eine Recherche zu Marken, Firmen und Domains (z. B. Swissreg/IGE, EUIPO, Zefix) wurde **nicht** durchgeführt. Die Namen dürfen nicht als geschützt oder freigegeben ausgegeben werden und müssen vor jeder öffentlichen oder geschäftlichen Nutzung geprüft werden.
-- **Produkte, Preise, Verfügbarkeiten:** fiktiv. Das Beispiel «Veloria – Straight Denim 01» (Veylora CHF 89.90 + 4.90, Kavelli CHF 99.00 + gratis, Orelune CHF 84.90 + 6.90) entspricht dem Projektauftrag; alle weiteren Angebote werden deterministisch aus Referenzpreisen und Händlerregeln berechnet.
+- **Modehäuser:** neutral benannt als «Modehaus A» bis «Modehaus F» (IDs `SHOP_A` bis `SHOP_F`, Namen zentral in `data/products.js`). Bis 1. Dezember 2026 hiessen sie Veylora, Kavelli, Orelune, Nivaro, Sorevia, Tavelle.
+- **Kleidungsmarken:** neutral benannt als «Marke 1» bis «Marke 9». Bis 1. Dezember 2026: Veloria (1), Avenor (2), Elvane (3), Noveya (4), Solenne (5), Carvyn (6), Lurevia (7), Arvello (8), Pedora (9).
+- Die früheren Fantasienamen wurden am 1. Dezember 2026 ersetzt, weil eine Websuche Überschneidungen mit realen Anbietern zeigte (siehe Stichprobe unten). Eine Recherche in Markenregistern (Swissreg/IGE, EUIPO, Zefix) wurde weiterhin **nicht** durchgeführt; sie betrifft jetzt nur noch den Plattformnamen «Modevergleich».
+- **Produkte, Preise, Verfügbarkeiten:** fiktiv. Das Beispiel «Marke 1 – Straight Denim 01» (Modehaus A CHF 89.90 + 4.90, Modehaus B CHF 99.00 + gratis, Modehaus C CHF 84.90 + 6.90) entspricht dem Projektauftrag; alle weiteren Angebote werden deterministisch aus Referenzpreisen und Händlerregeln berechnet.
 - Grössentabellen sind eigene Demo-Werte, nicht aus Tabellen realer Marken übernommen.
 
-### Stichprobe Namensprüfung (1. Dezember 2026)
+### Stichprobe Namensprüfung der früheren Namen (1. Dezember 2026)
 
 Einfache Websuche je Name (kein Blick in Markenregister wie Swissreg, EUIPO oder Zefix, keine Rechtsberatung). Ergebnis: **Die Namen sind nicht frei.** Fast alle werden bereits von realen Anbietern verwendet, die meisten davon im Modebereich.
 
@@ -93,7 +93,14 @@ Einfache Websuche je Name (kein Blick in Markenregister wie Swissreg, EUIPO oder
 | Sorevia | Modehaus | Anbieter für Sitzkissen gleichen Namens | Gering (andere Branche) |
 | Modevergleich | Plattform | Nur als allgemeines Wort gefunden, keine gleichnamige Plattform | Unauffällig; als beschreibender Begriff kaum schützbar |
 
-**Folgerung:** Die Aussage «rein fiktive Namen» ist so nicht haltbar. Für eine Präsentation ausserhalb des Kurses sollten Modehäuser und Marken neutralisiert werden (z. B. «Modehaus A–F», «Marke 1–9») oder die Folien sollten ausdrücklich sagen, dass kein Bezug zu gleichnamigen realen Anbietern besteht. Die Namen stehen zentral in `data/products.js`. Die Umbenennung ist **noch nicht** erfolgt.
+**Folgerung und Umsetzung:** Die Aussage «rein fiktive Namen» war so nicht haltbar. Modehäuser und Marken wurden deshalb am 1. Dezember 2026 im Prototyp neutralisiert («Modehaus A–F», «Marke 1–9»). Preise, Versandregeln und Produktnamen (z. B. «Straight Denim 01») sind unverändert. Die Tabelle oben dokumentiert die früheren Namen.
+
+### Plattformname «OneFit» und Logo (seit 1. Dezember 2026)
+
+- **Name:** Die Plattform heisst neu «OneFit» (vorher Arbeitstitel «Modevergleich»), zentral in `data/products.js` (`BRAND.name`). Technische Bezeichner (Ordnername, Repository, LocalStorage-Schlüssel `modevergleich3.*`) sind unverändert.
+- **Offener Punkt – Namenskollision:** Eine Websuche vom 1. Dezember 2026 zeigt mehrere reale Anbieter mit dem Namen «OneFit» bzw. «ONEFIT», vor allem Fitness-Apps und Fitness-Abos (u. a. unter onefit.com und one.fit). Das ist eine andere Branche als Mode, aber «Fit» wird dort ebenfalls auf den Körper bezogen. Eine Prüfung in Markenregistern (Swissreg/IGE, EUIPO) wurde **nicht** durchgeführt. Für die Kursarbeit vertretbar, vor einer öffentlichen oder geschäftlichen Nutzung zwingend zu klären.
+- **Logo:** Vom Projektinhaber bereitgestellt (Bilddatei, vorgesehener Ablageort `assets/images/onefit-logo.png`). **Offen:** Herkunft und Nutzungsrechte des Logos (selbst gestaltet, KI-Generator mit welchen Bedingungen, oder Agentur) sind hier noch nicht dokumentiert und vom Projektinhaber zu ergänzen.
+- **Ersatzmarke:** Solange die Bilddatei fehlt, zeigt die Kopfzeile eine im Code gezeichnete, vereinfachte Nachbildung (gelber offener Ring, Figur, Schriftzug mit Systemschrift). Sie ist kein Ersatz für das Originallogo.
 
 ## 9. Erforderliche Urheber- und Quellenangaben
 

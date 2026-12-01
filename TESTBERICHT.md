@@ -16,8 +16,8 @@
 | 4 | Produktgetreue Anprobe (dunkelblaue Jeans) | Bestanden | Jeans am Avatar in exakt derselben Farbe (#26324F) wie im Katalog; Produktbild und Anprobe stammen aus demselben 3D-Modell (Taschen, Nähte, Bundhöhe, Länge). |
 | 5 | «Passform anzeigen» | Bestanden | Farbzonen erscheinen direkt auf der 3D-Kleidung; Legende sichtbar; Klick auf eine Zone zeigt eine Erklärung. |
 | 6 | Kleidergrösse M → L | Bestanden | Passformbewertung, Farbzonen und Empfehlungstext werden neu berechnet. |
-| 7 | Händlervergleich | Bestanden | «Veloria – Straight Denim 01» bei 3 Händlern; alle 34 Produkte haben mindestens 3 Angebote. |
-| 8 | Preisberechnung | Bestanden | Veylora 89.90 + 4.90 = 94.80; Kavelli 99.00 + 0 = 99.00; Orelune 84.90 + 6.90 = 91.80 (günstigster Gesamtpreis hervorgehoben). Versandregeln für alle 34 Produkte geprüft. |
+| 7 | Händlervergleich | Bestanden | «Marke 1 – Straight Denim 01» (bis 1. Dezember 2026 «Veloria») bei 3 Händlern; alle 34 Produkte haben mindestens 3 Angebote. |
+| 8 | Preisberechnung | Bestanden | Modehaus A 89.90 + 4.90 = 94.80; Modehaus B 99.00 + 0 = 99.00; Modehaus C 84.90 + 6.90 = 91.80 (günstigster Gesamtpreis hervorgehoben). Versandregeln für alle 34 Produkte geprüft. |
 | 9 | Damen und Herren | Bestanden | Avatar Frau/Mann umschaltbar; Modekategorie unabhängig davon (Damen + Unisex 21, Herren + Unisex 17 Produkte). |
 | 10 | Demo-Scan | Bestanden | Simulierter Ablauf in 6 Schritten; Beispielmasse werden in die Regler übernommen, Avatar aktualisiert. |
 | 11 | Offline-Betrieb | Bestanden | Keine einzige externe Netzwerkanfrage; keine externen URLs im Code. |

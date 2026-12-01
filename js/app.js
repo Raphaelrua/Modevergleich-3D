@@ -17,6 +17,8 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
   del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignorieren */ } }
 };
+/* Fehlt die Logodatei, wird das Bild entfernt und die gezeichnete Ersatzmarke erscheint (kein Inline-Skript wegen CSP). */
+document.addEventListener('error', e => { const t = e.target; if (t && t.classList && t.classList.contains('logo-img')) t.remove(); }, true);
 const K_PREFS = 'modevergleich3.prefs', K_BODY = 'modevergleich3.body';
 const ALL_KEYS = MEASURES.map(r => r[0]);
 
@@ -192,7 +194,7 @@ PAGES.start = () => {
     <div class="grid g4">${recs.map(p => card(p)).join('')}</div>
   </div></section>
   <section class="blk"><div class="wrap">
-    <div class="sec-hd"><div><div class="kicker">Preisvergleich – Beispiel</div><h2>Veloria – Straight Denim 01</h2></div><p>Verglichen wird nur dieselbe Produktvariante (Produkt-ID SJ-001, Farbe Dunkelblau, Varianten-ID ${variantId(P_BY_ID['SJ-001'], 'indigo')}). Versandkosten fliessen in den Gesamtpreis ein.</p></div>
+    <div class="sec-hd"><div><div class="kicker">Preisvergleich – Beispiel</div><h2>${esc(P_BY_ID['SJ-001'].title)}</h2></div><p>Verglichen wird nur dieselbe Produktvariante (Produkt-ID SJ-001, Farbe Dunkelblau, Varianten-ID ${variantId(P_BY_ID['SJ-001'], 'indigo')}). Versandkosten fliessen in den Gesamtpreis ein.</p></div>
     <div class="card cmp" style="margin-top:0">${compareHTML(P_BY_ID['SJ-001'], 'indigo', null, { compact: true })}<p class="xs muted" style="padding:12px 22px 16px;margin:0">Fiktive Demo-Preise in CHF.</p></div>
   </div></section>
   <section class="blk alt"><div class="wrap">
@@ -279,7 +281,7 @@ PAGES.entdecken.after = () => { const s = $('[data-f=sort]'); if (s) s.value = F
 
 /* ---- Modehäuser ---- */
 PAGES.modehaeuser = () => `<div class="wrap page-hd"><div class="crumb"><a href="#/">Start</a> / Modehäuser</div><div class="kicker">Fiktive Demo-Modehäuser</div><h1 class="h1s">Modehäuser</h1>
-  <p>Sechs erfundene Onlineshops mit unterschiedlichem Sortiment. Die Namen sind vorläufige Demo-Bezeichnungen, nicht auf rechtliche Verfügbarkeit geprüft und ohne reale Partnerschaft.</p></div>
+  <p>Sechs erfundene Onlineshops mit unterschiedlichem Sortiment. Die Modehäuser und Marken sind bewusst neutral benannt («Modehaus A–F», «Marke 1–9») und haben keinen Bezug zu realen Anbietern.</p></div>
   <div class="wrap shopsgrid">${SHOPS.map(s => { const n = PRODUCTS.filter(p => p.offers.some(o => o.shop === s.id)).length; return `<article class="shopcard" style="--c1:${s.c1};--c2:${s.c2}">
     <div class="shead">${shopLogo(s.id, 'big')}<span class="sid">${s.id}</span></div>
     <div class="sbody"><div class="kicker" style="color:${s.c1}">${esc(s.focus)}</div><p>${esc(s.desc)}</p>
@@ -620,7 +622,7 @@ function header(route) {
   const on = r => (route === r ? 'on' : '');
   return `<div class="demobar">Demonstrationsprototyp mit fiktiven Modehäusern, Marken und Beispieldaten. <a href="#/info">Mehr erfahren</a></div>
   <header class="hdr"><div class="wrap">
-    <a class="logo" href="#/" aria-label="${esc(BRAND.name)} Startseite"><span class="mk"></span>${esc(BRAND.name)}<sup>Demo</sup></a>
+    <a class="logo" href="#/" aria-label="${esc(BRAND.name)} Startseite"><img class="logo-img" src="${esc(BRAND.logo)}" alt="${esc(BRAND.name)}"><span class="logo-fb"><svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><path d="M49 13.5A26 26 0 1 0 49 50.5" fill="none" stroke="#F5B800" stroke-width="7" stroke-linecap="round"/><circle cx="32" cy="17" r="6" fill="#111"/><path d="M22 26h7l3 6 3-6h7l-4 14 5 14H21l5-14z" fill="#111"/><ellipse cx="32" cy="41" rx="13" ry="3.6" fill="none" stroke="#F5B800" stroke-width="2.6"/></svg><span class="wm"><b>One</b><i>Fit</i></span></span><sup>Demo</sup></a>
     <nav class="nav" id="nav" aria-label="Hauptnavigation">
       <a href="#/" class="${on('start')}">Startseite</a><a href="#/entdecken" class="${on('entdecken')}">Mode entdecken</a><a href="#/modehaeuser" class="${on('modehaeuser') || on('modehaus')}">Modehäuser</a>
       <a href="#/avatar" class="${on('avatar')}">Mein 3D-Avatar</a><a href="#/anprobe/${S.outfit.bottom || S.outfit.dress || S.outfit.top || 'SJ-001'}" class="${on('anprobe')}">Virtuelle Anprobe</a>
