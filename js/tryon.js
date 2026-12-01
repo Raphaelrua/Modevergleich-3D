@@ -36,6 +36,7 @@ const TryOn = (() => {
     }
     return best;
   }
+  const perim = P => { let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += Math.hypot(b[0] - a[0], b[1] - a[1]); } return s; };
   const centroid = P => { let x = 0, z = 0; P.forEach(p => { x += p[0]; z += p[1]; }); return [x / P.length, z / P.length]; };
 
   /* ---------- Körperquerschnitte ---------- */
@@ -115,7 +116,9 @@ const TryOn = (() => {
       const poly = bodyPoly(B, y, layers), c = y >= B.yCrotch + 2 ? [0, centroid(poly)[1] * 0.6] : [0, centroid(poly)[1]];
       let G = Gat(y);
       const puff = p.type === 'puffer' ? (fz => 1 + 0.03 * Math.abs(Math.sin(PI * (yTop - y) / 7.5))) : null;
-      const r = ring(poly, c, G, y > B.yShoulder - 1 ? t * 0.7 + 0.2 : t, { mod: puff });
+      // Mehrweite gleichmässig um die Körperform verteilen: das Oberteil folgt Brust, Bauch und Gesäss, statt als Ellipse abzustehen
+      const ease = G ? clamp((G - perim(poly)) / TAU, 0, 30) : 0;
+      const r = ring(poly, c, null, (y > B.yShoulder - 1 ? t * 0.7 + 0.2 : t) + ease, { mod: puff });
       if (['Oversize', 'Relaxed'].includes(p.cut) && y <= B.yShoulder - 1.5 && y >= B.yArm - 3) { // überschnittene Schulter
         PH.forEach((ff, k) => { const lat = Math.abs(Math.cos(ff)); if (lat > 0.9) r[k] = Math.max(r[k], shA * lat); });
       }
@@ -163,7 +166,6 @@ const TryOn = (() => {
     const Gp = y => y >= B.ySeat ? lerp(g.waist, g.seat, clamp((wbY - y) / Math.max(1, wbY - B.ySeat), 0, 1)) : g.seat * lerp(1, 0.9, clamp((B.ySeat - y) / (B.ySeat - B.yCrotch), 0, 1));
     // Mehrweite gleichmässig um die Körperform verteilen (statt Ellipse) -> Bund und Gesäss folgen der Hüfte,
     // zum Schritt hin läuft die Mehrweite aus, damit das Beckenteil bündig in die Hosenbeine übergeht.
-    const perim = P => { let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += Math.hypot(b[0] - a[0], b[1] - a[1]); } return s; };
     const thighTop = g.thigh * 1.06;
     const easeLegTop = clamp((thighTop - perim(hull(legPts(B, 1, B.yCrotch + 3)))) / TAU, 0, 5);
     const rowsP = ysP.map(y => {

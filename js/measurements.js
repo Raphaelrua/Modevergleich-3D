@@ -9,7 +9,7 @@
 /* [key, Bezeichnung, Gruppe, min, max, step, Start Damen, Start Herren, einfacher Modus, geo, Messhilfe] */
 const MEASURES = [
   ['height', 'Körpergrösse', 'Allgemein', 140, 210, 1, 168, 180, true, true, 'Ohne Schuhe, aufrecht an einer Wand: vom Scheitel bis zum Boden.'],
-  ['weight', 'Körpergewicht', 'Allgemein', 40, 180, 1, 62, 78, true, false, 'Das Gewicht formt den Avatar nicht direkt. Es dient nur als optionale Schätzhilfe für nicht erfasste Masse.'],
+  ['weight', 'Körpergewicht', 'Allgemein', 40, 180, 1, 62, 78, true, true, 'Im einfachen Modus verändert das Gewicht alle Umfänge, die du nicht selbst eingegeben hast (Schätzung). Selbst eingegebene Masse bleiben unverändert.'],
   ['neck', 'Halsumfang', 'Oberkörper', 28, 55, 0.5, 33, 39, false, true, 'Locker um den Hals, knapp unterhalb des Kehlkopfs.'],
   ['shoulder', 'Schulterbreite', 'Oberkörper', 30, 58, 0.5, 39, 46, false, true, 'Am Rücken von Schulterspitze zu Schulterspitze.'],
   ['chest', 'Brustumfang', 'Oberkörper', 70, 160, 0.5, 90, 100, true, true, 'Waagrecht über die stärkste Stelle der Brust, unter den Armen hindurch.'],

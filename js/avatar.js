@@ -100,25 +100,30 @@ const Avatar = (() => {
     const ch = ell(m.chest - (F ? 2.3 : 1.2) * br, F ? 1.34 : 1.45);
     const ub = ell(m.underbust - (F ? 0.4 : 0.6) * br, F ? 1.38 : 1.42);
     const wa = ell(m.waist, F ? 1.4 : 1.3);
-    const be = clamp((m.belly - m.waist) * 0.24 + Math.max(0, m.belly - m.hip) * 0.22, 0, 16); // grosser Bauch wölbt sich nach vorne statt rundum
-    const bel = ell(m.belly - 1.15 * be, 1.3);
-    const hp = ell(m.hip, F ? 1.38 : 1.32);
-    const bu = clamp((m.seat - m.hip) * 0.5 + (F ? 1.6 : 1.0), 0.5, 8);
-    const st = ell(m.seat - 1.7 * bu, F ? 1.36 : 1.3);
+    // Becken nach Seitenprofil: Vorder- und Rückenlinie werden vorgegeben, die Breite ergibt sich aus dem Umfang.
+    // So bleibt das gemessene Mass erhalten und die Figur sieht von der Seite menschlich aus.
+    const periE = (a, b) => PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
+    const prof = (G, front, back) => { const b = Math.max(4, (front - back) / 2); let lo = b * 0.6, hi = b * 3.4; for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (periE(mid, b) < G) lo = mid; else hi = mid; } return { a: (lo + hi) / 2, b, off: (front + back) / 2 }; };
+    const be = clamp((m.belly - m.waist) * 0.1 + Math.max(0, m.belly - m.hip) * 0.3, 0, 16); // nur ein Bauch, der über die Hüfte hinausgeht, wölbt sich deutlich vor
+    const bel = ell(m.belly - 1.15 * be, F ? 1.42 : 1.32);
+    const bu = clamp((F ? 2.8 : 2.0) + (m.seat - m.hip) * 0.15, 0.8, 5);
+    const thT = ell(m.thigh, 1.04), legZ = -1.3 - (bu - 2) * 0.1, zf = thT.b * 1.1 + legZ, legBackBase = legZ - thT.b * 1.1;
+    const Ds = m.seat * (F ? 0.248 : 0.238), seatBack = -Ds * (F ? 0.61 : 0.59), seatFront = Math.max(zf + 0.6, Ds + seatBack);
+    const st = prof((m.seat - 1.7 * bu) * 0.975, seatFront, seatBack + 0.85 * bu);
+    const Dh = m.hip * 0.235, hp = prof(m.hip * 0.975, Math.max(Dh * 0.47, seatFront), -Dh * 0.53);
+    const glu = clamp(-seatBack - 1.2 + legBackBase, 0.4, 6); // Gesässrundung, die in den Oberschenkel ausläuft
+    const lowFront = zf + 0.9, lowBack = legBackBase - glu + 0.8; // unterhalb des Gesässes liegt der Rumpf innerhalb der Beine: keine Kante
     const ua = ell(m.upperArm, 0.92);
     const shHalf = m.shoulder / 2, shT = shHalf - ua.a * 0.55;
     const armA = Math.max(m.backWidth / 2 + 0.4, ch.a * 0.97);
-    const seatOff = -0.6 - bu * 0.15;
-    // Vorderkante des Beckens an die Oberschenkel-Vorderseite angleichen (kein Wulst über den Beinen)
-    const thT = ell(m.thigh, 1.04), legZ = seatOff * 0.6 - 0.7, zf = thT.b * 1.1 + legZ;
-    const offSeat = Math.min(seatOff, zf + 2.2 - st.b), offLow = Math.min(seatOff, zf + 1.0 - st.b * 0.86);
+    const seatOff = st.off;
 
     const torso = track([
       { t: yCrotch - 0.6, a: 2.5, b: 2, off: seatOff * 0.5, n: 2, br: 0, bu: 0, be: 0, sb: 0 },
       { t: yCrotch + (ySeat - yCrotch) * 0.26, a: st.a * 0.5, b: zf - 0.2, off: -0.8, n: 2.2, br: 0, bu: bu * 0.35, be: 0, sb: 0 },
-      { t: yCrotch + (ySeat - yCrotch) * 0.6, a: st.a * 0.92, b: st.b * 0.86, off: offLow, n: 2.3, br: 0, bu: bu * 0.9, be: 0, sb: 0 },
-      { t: ySeat, a: st.a, b: st.b, off: offSeat, n: 2.3, br: 0, bu, be: be * 0.4, sb: 0 },
-      { t: yHip, a: hp.a, b: hp.b, off: -0.3, n: 2.3, br: 0, bu: bu * 0.4, be: be * 0.9, sb: 0 },
+      { t: yCrotch + (ySeat - yCrotch) * 0.6, a: st.a * 0.97, b: (lowFront - lowBack) / 2, off: (lowFront + lowBack) / 2, n: 2.3, br: 0, bu: bu * 0.25, be: 0, sb: 0 },
+      { t: ySeat, a: st.a, b: st.b, off: st.off, n: 2.3, br: 0, bu, be: be * 0.4, sb: 0 },
+      { t: yHip, a: hp.a, b: hp.b, off: hp.off, n: 2.3, br: 0, bu: bu * 0.4, be: be * 0.9, sb: 0 },
       { t: yBelly, a: bel.a, b: bel.b, off: 0.2 + Math.max(0, bel.b - Math.max(wa.b, hp.b)) * 0.7, n: 2.2, br: 0, bu: 0, be, sb: 0 },
       { t: yWaist, a: wa.a, b: wa.b, off: 0.2, n: 2.2, br: 0, bu: 0, be: be * 0.6, sb: 0 },
       { t: yUnder, a: ub.a, b: ub.b, off: 0.4, n: 2.25, br: br * 0.3, bu: 0, be: be * 0.15, sb: 0.2 },
@@ -140,7 +145,6 @@ const Avatar = (() => {
     const torsoFrontAt = (y, x) => { const P = torso.sample(y); let best = 0, bd = 1e9; for (let i = 0; i <= 40; i++) { const q = sect(P, PI / 2 - i / 40 * PI / 2); const d = Math.abs(q[0] - x); if (d < bd) { bd = d; best = q[1]; } } return best; };
     const legBack = legZ - th.b * 1.1;
     const legTop = (dy, a, X, drop, pull, gl) => { const F = Math.max(zf, torsoFrontAt(yCrotch + dy, X) - drop) * pull + zf * (1 - pull); return { t: yCrotch + dy, a, b: (F - legBack) / 2, X, Z: (F + legBack) / 2, n: 2.1, kc: 0, cl: glu * gl }; };
-    const glu = 2.4 + bu * 0.8; // Gesässrundung läuft weich in den Oberschenkel aus (keine harte Kante)
     const leg = track([
       { t: 4.2, ...{ a: an.a * 0.95, b: an.b }, X: offAnk, Z: -0.6, n: 2, kc: 0, cl: 0 },
       { t: yAnkle + 1, a: an.a, b: an.b, X: offAnk, Z: -0.2, n: 2, kc: 0, cl: 0 },
@@ -150,9 +154,9 @@ const Avatar = (() => {
       { t: yKnee + 1, a: kn.a, b: kn.b, X: offKnee, Z: 0.3, n: 2.1, kc: 0.7, cl: 0 },
       { t: lerp(yCrotch, yKnee, 0.5), ...g(lerp(m.thigh, m.knee, 0.48), 1.03), X: lerp(offTop, offKnee, 0.5), Z: 0.2, n: 2, kc: 0, cl: 0 },
       { t: yCrotch - 2, a: th.a, b: th.b, X: offTop, Z: legZ * 0.8, n: 2.05, kc: 0, cl: glu * 0.45 },
-      legTop(3, th.a * 1.1, st.a * 1.0 - th.a * 1.1, 0.2, 0.55, 1),
-      legTop(7, th.a * 1.08, st.a * 0.96 - th.a * 1.08, 0.5, 1, 0.5),
-      legTop(11, th.a * 1.0, st.a * 0.9 - th.a * 1.05, 1.8, 1, 0)
+      legTop(3, th.a * 1.1, st.a * 0.985 - th.a * 1.1, 0.2, 0.55, 1),
+      legTop(7, th.a * 1.08, st.a * 0.95 - th.a * 1.08, 0.5, 1, 1),
+      legTop(11, th.a * 1.0, st.a * 0.88 - th.a * 1.05, 1.8, 1, 0.3)
     ]);
 
     // Arme

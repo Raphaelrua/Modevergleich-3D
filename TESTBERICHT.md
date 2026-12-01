@@ -72,6 +72,17 @@ Geändert wurden `js/avatar.js` und `js/tryon.js`:
 
 **Weiterhin sichtbar:** Weite Hosenbeine (Wide Leg) verschmelzen von vorne zu einer Fläche. Bei sehr grossem Bauch und kleiner Hüfte entsteht eine deutliche Unterkante. Lange Haare schneiden am Rücken durch Oberteile.
 
+## Nachtrag 2 vom 1. Dezember 2026 – Körperform, Regler, Viewer
+
+- **Becken und Gesäss:** Das Becken wird neu aus einem Seitenprofil aufgebaut (Vorder- und Rückenlinie vorgegeben, Breite aus dem Umfang berechnet). Das Gesäss ist runder und läuft in den Oberschenkel aus, statt als Kante abzustehen. Der Unterbauch wölbt sich nur noch deutlich vor, wenn der Bauchumfang über den Hüftumfang hinausgeht.
+- **Oberteile, Jacken, Kleider:** Die Mehrweite wird gleichmässig um die Körperform verteilt (wie zuvor schon bei Hosen). Der «Schnabel» am Gesäss unter Pullovern ist damit weg.
+- **Regler im einfachen Modus:** Körpergrösse und Körpergewicht führen alle nicht selbst eingegebenen Masse mit (Schätzung). Brust, Bauch, Hüfte und Innenbeinlänge führen benachbarte Masse anteilig mit (z. B. Hüfte → Gesäss, Oberschenkel, Knie, Wade). Das Gewicht ist nicht mehr als «nicht in 3D» markiert.
+- **Viewer:** Unter der 3D-Ansicht gibt es einen Umschalter «Weiblich / Männlich».
+
+**Wie geprüft:** von Hand im Browser (Chrome-Engine, Desktop): Körper Frau/Mann von der Seite, von hinten und schräg; Pullover mit Jeans, Hemd mit Chino, Kleid; Gewicht 62 → 85 kg verändert Brust, Taille, Bauch, Hüfte, Gesäss, Oberschenkel und Oberarm; Umschalter im Viewer wechselt auf den männlichen Avatar. **Nicht erneut ausgeführt:** die 34 automatisierten Prüfungen und die Smartphone-Ansicht. Die Rechnung des Demo-Ablaufs wurde nachgeprüft (Taille 79 cm: Grösse 38 zu eng, Grösse 40 passend, Empfehlung 40); der geführte Präsentationsmodus selbst wurde nicht erneut durchgeklickt.
+
+**Weiterhin sichtbar:** Am Übergang von Rumpf zu Beinen bleibt eine feine Linie (zwei getrennte Flächen).
+
 ## Nutzertests mit Personen
 
 **Stand: noch nicht durchgeführt.** Ablauf, Aufgaben und Fragebogen stehen in `NUTZERTEST_LEITFADEN.md`. Ergebnisse hier eintragen:

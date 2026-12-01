@@ -91,15 +91,17 @@ function refresh3D() { if (rafR) return; rafR = true; requestAnimationFrame(() =
 
 /* ---------- Körpermasse ---------- */
 function scaleFactor(k, Hh, W, sex) { const e = SCALE_EXP[k]; if (!e) return 1; const r = defaultMeasures(sex); return Math.pow(Hh / r.height, e[0]) * Math.pow(W / r.weight, e[1]); }
+/* Einfacher Modus: ein Regler führt benachbarte, nicht selbst eingegebene Masse anteilig mit, damit die Proportionen stimmig bleiben */
+const LINKS = { chest: { underbust: 0.85, backWidth: 0.2, shoulder: 0.1, upperArm: 0.15, neck: 0.1 }, waist: { underbust: 0.15 }, belly: { waist: 0.25 }, hip: { seat: 1, thigh: 0.4, knee: 0.1, calf: 0.12 }, inseam: { outseam: 1 } };
 function setMeasure(key, v, opt = {}) {
   const m = S.av.m, d = M_BY_KEY[key];
   v = +clamp(v, d.min, d.max).toFixed(1);
   const old = m[key];
-  if (S.estimate && (key === 'height' || key === 'weight')) {
+  if ((S.estimate || S.mode === 'simple') && (key === 'height' || key === 'weight')) { // einfacher Modus: Grösse und Gewicht führen alle nicht selbst eingegebenen Masse mit
     const H1 = key === 'height' ? v : m.height, W1 = key === 'weight' ? v : m.weight;
     for (const k of ALL_KEYS) { if (k === 'height' || k === 'weight' || S.entered.includes(k)) continue; const dd = M_BY_KEY[k]; m[k] = +clamp(m[k] * scaleFactor(k, H1, W1, S.av.sex) / scaleFactor(k, m.height, m.weight, S.av.sex), dd.min, dd.max).toFixed(1); }
   }
-  if (key === 'hip' && S.mode === 'simple' && !S.entered.includes('seat')) { m.seat = +clamp(m.seat + (v - old), M_BY_KEY.seat.min, M_BY_KEY.seat.max).toFixed(1); m.thigh = +clamp(m.thigh + (v - old) * 0.4, M_BY_KEY.thigh.min, M_BY_KEY.thigh.max).toFixed(1); }
+  if (S.mode === 'simple' && LINKS[key]) for (const [k, f] of Object.entries(LINKS[key])) { if (S.entered.includes(k)) continue; const dd = M_BY_KEY[k]; m[k] = +clamp(m[k] + (v - old) * f, dd.min, dd.max).toFixed(1); }
   m[key] = v;
   if (!opt.silent) { if (!S.entered.includes(key)) S.entered.push(key); if (S.source === 'demo') S.source = 'manual'; }
   autosave();
@@ -153,7 +155,7 @@ function stageHTML(id, o = {}) {
     <div class="st-zoom"><button class="icon-btn" data-a="z-in" aria-label="Vergrössern" title="Vergrössern">+</button><button class="icon-btn" data-a="z-out" aria-label="Verkleinern" title="Verkleinern">−</button><button class="icon-btn" data-a="cam-reset" aria-label="Kamera zurücksetzen" title="Kamera zurücksetzen">⟲</button></div>
     <span class="st-hint">Ziehen = drehen · Mausrad/Pinch = Zoom${o.pick ? ' · Klick auf Zone = Erklärung' : ''}</span>
     ${o.pop ? '<div class="zpop" id="zpop" hidden></div>' : ''}</div>
-    ${o.tools !== false ? `<div class="st-tools"><div class="grp" role="group" aria-label="Ansicht"><button class="chip" data-a="view" data-v="front">Vorne</button><button class="chip" data-a="view" data-v="side">Seite</button><button class="chip" data-a="view" data-v="back">Hinten</button><button class="chip" data-a="spin" aria-pressed="false">360° drehen</button></div></div>` : ''}`;
+    ${o.tools !== false ? `<div class="st-tools"><div class="seg" role="group" aria-label="Körperform des Avatars"><button class="${S.av.sex === 'D' ? 'on' : ''}" data-a="av-sex" data-sex="D">Weiblich</button><button class="${S.av.sex === 'H' ? 'on' : ''}" data-a="av-sex" data-sex="H">Männlich</button></div><div class="grp" role="group" aria-label="Ansicht"><button class="chip" data-a="view" data-v="front">Vorne</button><button class="chip" data-a="view" data-v="side">Seite</button><button class="chip" data-a="view" data-v="back">Hinten</button><button class="chip" data-a="spin" aria-pressed="false">360° drehen</button></div></div>` : ''}`;
 }
 function syncCamTools(cam) { const sp = $('[data-a=spin]'); if (sp) { sp.classList.toggle('on', cam.auto); sp.setAttribute('aria-pressed', cam.auto); } }
 
