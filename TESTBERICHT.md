@@ -1,0 +1,56 @@
+# Testbericht – Modevergleich 2.0 (3D-Prototyp)
+
+**Datum:** 10. November 2026
+**Umgebung:** Google Chrome (headless) mit Software-WebGL2 (SwiftShader), automatisiert mit Playwright; Desktop 1440 × 900 px und Smartphone 390 × 844 px (Touch). Netzwerk während aller Tests **deaktiviert** (Offline-Modus).
+**Ergebnis:** **34 von 34** automatisierten Prüfungen bestanden.
+
+> Hinweis: Die Tests liefen mit Software-Rendering. Auf echten Geräten mit Grafikkarte ist die Darstellung in der Regel flüssiger; die Bildfrequenz wurde **nicht** gemessen.
+
+## Testfälle aus dem Auftrag
+
+| Nr. | Test | Ergebnis | Messwert / Nachweis |
+|---|---|---|---|
+| 1 | Realistischer 3D-Avatar | **Teilweise** | Echtes WebGL2-Mesh mit 19 579 Vertices (Körper), Schatten, Licht, drehbar. **Nicht fotorealistisch** (stilisierte Figur) – siehe «Nicht erfüllt». |
+| 2 | Avatar um 360° drehen | Bestanden | Vorne/Seite/Hinten unterscheiden sich sichtbar; Maus-Ziehen dreht um 3,3 rad; Zoom und «Kamera zurücksetzen» funktionieren. |
+| 3 | Bauchumfang 85 → 110 cm | Bestanden | Bauchwölbung der Geometrie 3,1 → 9,1 cm, Bild ändert sich. Körpergrösse 190 cm vergrössert die Figur. |
+| 4 | Produktgetreue Anprobe (dunkelblaue Jeans) | Bestanden | Jeans am Avatar in exakt derselben Farbe (#26324F) wie im Katalog; Produktbild und Anprobe stammen aus demselben 3D-Modell (Taschen, Nähte, Bundhöhe, Länge). |
+| 5 | «Passform anzeigen» | Bestanden | Farbzonen erscheinen direkt auf der 3D-Kleidung; Legende sichtbar; Klick auf eine Zone zeigt eine Erklärung. |
+| 6 | Kleidergrösse M → L | Bestanden | Passformbewertung, Farbzonen und Empfehlungstext werden neu berechnet. |
+| 7 | Händlervergleich | Bestanden | «Veloria – Straight Denim 01» bei 3 Händlern; alle 34 Produkte haben mindestens 3 Angebote. |
+| 8 | Preisberechnung | Bestanden | Veylora 89.90 + 4.90 = 94.80; Kavelli 99.00 + 0 = 99.00; Orelune 84.90 + 6.90 = 91.80 (günstigster Gesamtpreis hervorgehoben). Versandregeln für alle 34 Produkte geprüft. |
+| 9 | Damen und Herren | Bestanden | Avatar Frau/Mann umschaltbar; Modekategorie unabhängig davon (Damen + Unisex 21, Herren + Unisex 17 Produkte). |
+| 10 | Demo-Scan | Bestanden | Simulierter Ablauf in 6 Schritten; Beispielmasse werden in die Regler übernommen, Avatar aktualisiert. |
+| 11 | Offline-Betrieb | Bestanden | Keine einzige externe Netzwerkanfrage; keine externen URLs im Code. |
+| 12 | Lizenzen | Bestanden | `RECHTE_UND_QUELLEN.md` vorhanden; keine Fremdkomponenten. |
+| 13 | Benutzerfreundlichkeit | Teilweise geprüft | Alle Hauptbereiche in der Navigation erreichbar (automatisch geprüft). Eine Nutzerbefragung oder ein Usability-Test mit Personen wurde **nicht** durchgeführt. |
+
+## Weitere geprüfte Funktionen
+
+| Funktion | Ergebnis |
+|---|---|
+| Nachvollziehbarer Demo-Ablauf: Taille 72 → 79 cm → Taille rot bei Grösse 38 → Wechsel auf Grösse 40 → Taille grün | Bestanden (38: zu eng/rot; 40: passend/grün) |
+| Suche (Marke) und Filter (Modehaus, Marke) | Bestanden |
+| «Angebot ansehen» öffnet interne Demo-Shopansicht, keine externen Links | Bestanden |
+| Favoriten: Produkte und gespeicherte Kombinationen | Bestanden |
+| Alle lokalen Daten löschen | Bestanden |
+| Smartphone: Start, Anprobe, Katalog, Modehäuser, Avatar ohne horizontales Überlaufen | Bestanden |
+| Touch-Steuerung dreht den Avatar | Bestanden (synthetische Touch-Ereignisse) |
+| Keine JavaScript-Fehler auf Desktop und Smartphone | Bestanden |
+
+## Nicht getestet
+
+- Echte Smartphones und Tablets, Safari und Firefox (nur Chrome-Engine getestet).
+- Bildfrequenz und Ladezeit auf schwächeren Geräten.
+- Optionale Kameravorschau mit echter Kamera (Fehlerfall ohne Kamera wird abgefangen; bei lokal geöffneter Datei verweigern manche Browser den Kamerazugriff).
+- Echte Pinch-Geste mit zwei Fingern (Code vorhanden, nur Ein-Finger-Drehen automatisiert getestet).
+- Bildschirmleser und vollständige Barrierefreiheitsprüfung (Grundlagen: Beschriftungen, Tastatur-Drehen mit Pfeiltasten im 3D-Bereich).
+
+## Nicht erfüllte Anforderungen
+
+| Anforderung | Stand |
+|---|---|
+| Fotorealistischer digitaler Mensch (natürliches Gesicht, Hauttextur, 3D-Haare, realistische Hände und Füsse) | **Nicht erfüllt.** Der Avatar ist echtes, verformbares 3D, aber stilisiert (ohne Augen und Gesichtsdetails, Haare als Haarschale, vereinfachte Hände). In der Anwendung gekennzeichnet. |
+| GLB/glTF-Menschen- und Kleidungsmodelle mit Morph Targets, Three.js | **Nicht umgesetzt.** Three.js und lizenzierte Modelle waren nicht verfügbar und durften nicht heruntergeladen werden. Ersatz: eigene WebGL2-Engine mit parametrischer Geometrie (kontinuierliche Verformung). |
+| PBR-Texturen für Stoffe | Teilweise: PBR-nahe Beleuchtung mit prozeduralen Stoffstrukturen, aber keine fotografierten Texturen. |
+
+**Fehlende Ressource:** ein nachweislich geeignet lizenziertes, realistisches Menschenmodell mit Blend Shapes (z. B. selbst aus MakeHuman exportiert oder selbst in Blender modelliert) samt Haut- und Haartexturen sowie optional Three.js (MIT-Lizenz). Mit diesen Ressourcen kann der parametrische Körper durch das realistische Modell ersetzt werden; Passformlogik, Kleidungsparameter, Preisvergleich und Oberfläche bleiben bestehen.

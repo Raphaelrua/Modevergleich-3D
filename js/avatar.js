@@ -1,0 +1,321 @@
+/* =====================================================================
+   Avatar – parametrisches 3D-Körpermodell (Eigenentwicklung)
+   Der Körper wird aus Querschnitts-Splines (Rumpf, Beine, Arme, Kopf,
+   Füsse) als zusammenhängende 3D-Flächen erzeugt. Jedes unterstützte
+   Körpermass verändert die Geometrie kontinuierlich.
+   EHRLICHER HINWEIS: stilisierte Figur ohne fotorealistisches Gesicht,
+   ohne Hauttextur aus Fotos und mit vereinfachten Haaren/Händen.
+   ===================================================================== */
+'use strict';
+
+const Avatar = (() => {
+  const PI = Math.PI, TAU = PI * 2;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const { norm, cross, dot, add, scl, sub } = E3D.V3;
+
+  function ell(G, r) { const f = PI * (3 * (r + 1) - Math.sqrt((3 * r + 1) * (r + 3))); const b = G / f; return { a: r * b, b }; }
+  const angd = (a, b) => { let d = (a - b) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return d; };
+  const lobe = (phi, c, w) => Math.exp(-((angd(phi, c) / w) ** 2));
+
+  /* Monotone kubische Interpolation (Fritsch–Carlson) über Schlüsselwerte */
+  function track(keys) {
+    keys = keys.slice().sort((p, q) => p.t - q.t);
+    const fields = Object.keys(keys[0]).filter(k => k !== 't');
+    const T = keys.map(k => k.t), n = keys.length;
+    const S = {};
+    for (const f of fields) {
+      const Y = keys.map(k => k[f] ?? 0), d = [], m = new Array(n).fill(0);
+      for (let i = 0; i < n - 1; i++) d.push((Y[i + 1] - Y[i]) / ((T[i + 1] - T[i]) || 1e-6));
+      m[0] = d[0]; m[n - 1] = d[n - 2];
+      for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+      for (let i = 0; i < n - 1; i++) { if (d[i] === 0) { m[i] = m[i + 1] = 0; continue; } const a = m[i] / d[i], b = m[i + 1] / d[i], s = a * a + b * b; if (s > 9) { const k = 3 / Math.sqrt(s); m[i] = k * a * d[i]; m[i + 1] = k * b * d[i]; } }
+      S[f] = { Y, m };
+    }
+    const sample = t => {
+      const o = {}; let i = 0;
+      if (t <= T[0]) { for (const f of fields) o[f] = S[f].Y[0]; return o; }
+      if (t >= T[n - 1]) { for (const f of fields) o[f] = S[f].Y[n - 1]; return o; }
+      while (i < n - 2 && t > T[i + 1]) i++;
+      const h = T[i + 1] - T[i], s = (t - T[i]) / h, s2 = s * s, s3 = s2 * s;
+      const h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
+      for (const f of fields) { const { Y, m } = S[f]; o[f] = h00 * Y[i] + h10 * h * m[i] + h01 * Y[i + 1] + h11 * h * m[i + 1]; }
+      return o;
+    };
+    return { sample, t0: T[0], t1: T[n - 1] };
+  }
+
+  /* Querschnittspunkt (lokal): Superellipse + anatomische Ausbuchtungen */
+  function sect(P, phi) {
+    const c = Math.cos(phi), s = Math.sin(phi), e = 2 / (P.n || 2);
+    let x = P.a * Math.sign(c) * Math.pow(Math.abs(c), e), z = P.b * Math.sign(s) * Math.pow(Math.abs(s), e);
+    let bump = 0;
+    if (P.br) bump += P.br * (lobe(phi, PI / 2 + 0.47, 0.42) + lobe(phi, PI / 2 - 0.47, 0.42));
+    if (P.bu) bump += P.bu * (lobe(phi, 1.5 * PI + 0.52, 0.5) + lobe(phi, 1.5 * PI - 0.52, 0.5));
+    if (P.be) bump += P.be * lobe(phi, PI / 2, 0.8);
+    if (P.sb) bump += P.sb * (lobe(phi, 1.5 * PI + 0.65, 0.35) + lobe(phi, 1.5 * PI - 0.65, 0.35));
+    if (P.kc) bump += P.kc * lobe(phi, PI / 2, 0.45);
+    if (P.cl) bump += P.cl * lobe(phi, 1.5 * PI, 0.75);
+    if (P.dl) bump += P.dl * lobe(phi, 0, 0.9);
+    if (P.bi) bump += P.bi * lobe(phi, PI / 2, 0.7);
+    if (P.face) bump += faceBump(P, phi);
+    const r = Math.hypot(x, z) || 1;
+    return [x + x / r * bump, (P.off || 0) + z + z / r * bump];
+  }
+  function faceBump(P, phi) {
+    let b = 0;
+    b += P.brow * lobe(phi, PI / 2, 0.75);
+    b += P.eye * (lobe(phi, PI / 2 + 0.36, 0.18) + lobe(phi, PI / 2 - 0.36, 0.18));
+    b += P.nose * lobe(phi, PI / 2, 0.12);
+    b += P.cheek * (lobe(phi, PI / 2 + 0.9, 0.35) + lobe(phi, PI / 2 - 0.9, 0.35));
+    b += P.lip * lobe(phi, PI / 2, 0.42);
+    b += P.chin * lobe(phi, PI / 2, 0.45);
+    b += P.ear * (lobe(phi, 0.08, 0.13) + lobe(phi, PI - 0.08, 0.13));
+    return b;
+  }
+
+  /* ---------- Körper aus Massen ---------- */
+  function build(m, sex) {
+    const F = sex === 'D', H = m.height;
+    const headH = H * 0.13, yNeck = H - headH - H * 0.034, yShoulder = yNeck - H * 0.024;
+    const yWaist = clamp(yNeck + 1 - m.backLength, H * 0.55, H * 0.67);
+    const yCrotch = clamp(m.inseam, H * 0.4, yWaist - 16);
+    const span = yNeck - yWaist, lo = yWaist - yCrotch;
+    const yArm = yNeck - span * 0.27, yChest = yNeck - span * (F ? 0.43 : 0.38), yUnder = yNeck - span * 0.6;
+    const yBelly = yWaist - lo * 0.18, yHip = yWaist - lo * 0.45, ySeat = yWaist - lo * 0.72;
+    const yKnee = H * 0.285, yCalf = H * 0.205, yAnkle = H * 0.05;
+
+    const nk = ell(m.neck, 1.08);
+    const br = F ? clamp((m.chest - m.underbust - 5) * 0.34, 0.4, 7.5) : clamp((m.chest - m.underbust - 4) * 0.12, 0, 1.8);
+    const ch = ell(m.chest - (F ? 2.3 : 1.2) * br, F ? 1.34 : 1.45);
+    const ub = ell(m.underbust - (F ? 0.4 : 0.6) * br, F ? 1.38 : 1.42);
+    const wa = ell(m.waist, F ? 1.4 : 1.3);
+    const be = clamp((m.belly - m.waist) * 0.24, 0, 14);
+    const bel = ell(m.belly - 1.15 * be, 1.3);
+    const hp = ell(m.hip, F ? 1.38 : 1.32);
+    const bu = clamp((m.seat - m.hip) * 0.5 + (F ? 1.6 : 1.0), 0.5, 8);
+    const st = ell(m.seat - 1.7 * bu, F ? 1.36 : 1.3);
+    const ua = ell(m.upperArm, 0.92);
+    const shHalf = m.shoulder / 2, shT = shHalf - ua.a * 0.55;
+    const armA = Math.max(m.backWidth / 2 + 0.4, ch.a * 0.97);
+    const seatOff = -0.6 - bu * 0.15;
+
+    const torso = track([
+      { t: yCrotch - 0.6, a: 2.5, b: 2, off: seatOff * 0.5, n: 2, br: 0, bu: 0, be: 0, sb: 0 },
+      { t: yCrotch + 2.2, a: st.a * 0.74, b: st.b * 0.62, off: seatOff * 0.7, n: 2.2, br: 0, bu: bu * 0.35, be: 0, sb: 0 },
+      { t: yCrotch + 6, a: st.a * 0.94, b: st.b * 0.86, off: seatOff, n: 2.3, br: 0, bu: bu * 0.9, be: 0, sb: 0 },
+      { t: ySeat, a: st.a, b: st.b, off: seatOff, n: 2.3, br: 0, bu, be: 0, sb: 0 },
+      { t: yHip, a: hp.a, b: hp.b, off: -0.3, n: 2.3, br: 0, bu: bu * 0.4, be: be * 0.45, sb: 0 },
+      { t: yBelly, a: bel.a, b: bel.b, off: 0.2, n: 2.2, br: 0, bu: 0, be, sb: 0 },
+      { t: yWaist, a: wa.a, b: wa.b, off: 0.2, n: 2.2, br: 0, bu: 0, be: be * 0.5, sb: 0 },
+      { t: yUnder, a: ub.a, b: ub.b, off: 0.4, n: 2.25, br: br * 0.3, bu: 0, be: 0, sb: 0.2 },
+      { t: yChest, a: ch.a, b: ch.b, off: F ? 0.5 : 0.8, n: 2.3, br, bu: 0, be: 0, sb: 0.5 },
+      { t: (yChest + yArm) / 2, a: lerp(armA, ch.a, 0.55), b: lerp(ch.b * 0.94, ch.b, 0.55), off: 0.2, n: 2.4, br: br * 0.5, bu: 0, be: 0, sb: 0.8 },
+      { t: yArm, a: armA, b: ch.b * 0.92, off: -0.4, n: 2.5, br: 0, bu: 0, be: 0, sb: 0.9 },
+      { t: yShoulder, a: shT, b: ch.b * 0.76, off: -1.2, n: 2.8, br: 0, bu: 0, be: 0, sb: 0.4 },
+      { t: yNeck - 1.8, a: lerp(nk.a * 1.4, shT, 0.6), b: ch.b * 0.6, off: -1.0, n: 2.3, br: 0, bu: 0, be: 0, sb: 0 },
+      { t: yNeck, a: nk.a * 1.3, b: nk.b * 1.12, off: -0.6, n: 2.1, br: 0, bu: 0, be: 0, sb: 0 },
+      { t: yNeck + 1.6, a: nk.a * 0.9, b: nk.b * 0.9, off: -0.3, n: 2, br: 0, bu: 0, be: 0, sb: 0 }
+    ]);
+
+    // Beine
+    const th = ell(m.thigh, 1.04), kn = ell(m.knee, 1.0), cf = ell(m.calf, 0.94), an = ell(m.ankle, 1.0);
+    const offTop = Math.max(st.a * 0.98 - th.a, th.a * 0.86);
+    const offKnee = Math.max(kn.a + 0.5, offTop * 0.7), offAnk = Math.max(an.a + 1.4, offTop * 0.6);
+    const g = (G, r) => ell(G, r);
+    const leg = track([
+      { t: 4.2, ...{ a: an.a * 0.95, b: an.b }, X: offAnk, Z: -0.6, n: 2, kc: 0, cl: 0 },
+      { t: yAnkle + 1, a: an.a, b: an.b, X: offAnk, Z: -0.2, n: 2, kc: 0, cl: 0 },
+      { t: lerp(yCalf, yAnkle, 0.55), ...g(lerp(m.calf, m.ankle, 0.62), 0.95), X: lerp(offKnee, offAnk, 0.78), Z: -0.6, n: 2, kc: 0, cl: 0.3 },
+      { t: yCalf, ...g(m.calf - 2, 0.95), X: lerp(offKnee, offAnk, 0.42) + 0.3, Z: -0.8, n: 2, kc: 0, cl: clamp((m.calf - m.ankle) * 0.09, 0.4, 2.2) },
+      { t: yKnee - 4, ...g(lerp(m.knee, m.calf, 0.45), 0.98), X: lerp(offKnee, offAnk, 0.18), Z: -0.2, n: 2, kc: 0.2, cl: 0.4 },
+      { t: yKnee + 1, a: kn.a, b: kn.b, X: offKnee, Z: 0.3, n: 2.1, kc: 0.7, cl: 0 },
+      { t: lerp(yCrotch, yKnee, 0.5), ...g(lerp(m.thigh, m.knee, 0.48), 1.03), X: lerp(offTop, offKnee, 0.5), Z: 0.2, n: 2, kc: 0, cl: 0 },
+      { t: yCrotch - 2, a: th.a, b: th.b, X: offTop, Z: -0.2, n: 2.05, kc: 0, cl: 0 },
+      { t: yCrotch + 3, a: th.a * 1.1, b: th.b * 1.1, X: st.a * 1.0 - th.a * 1.1, Z: seatOff * 0.6, n: 2.1, kc: 0, cl: 0 },
+      { t: yCrotch + 7, a: th.a * 1.08, b: th.b * 1.1, X: st.a * 0.96 - th.a * 1.08, Z: seatOff * 0.6, n: 2.1, kc: 0, cl: 0 },
+      { t: yCrotch + 11, a: th.a * 1.05, b: th.b * 1.05, X: st.a * 0.9 - th.a * 1.05, Z: seatOff * 0.5, n: 2.1, kc: 0, cl: 0 }
+    ]);
+
+    // Arme
+    const el = ell(m.elbow, 0.95), fa = ell(m.forearm, 0.93), wr = ell(m.wrist, 0.68);
+    const L = m.armLength, hl = H * 0.106, hw = m.hand * 0.205;
+    const arm = track([
+      { t: -3.5, a: ua.a * 0.8, b: ua.b * 0.95, n: 2, dl: 0, bi: 0 },
+      { t: 0, a: ua.a * 1.1, b: ua.b * 1.15, n: 2, dl: 0.4, bi: 0 },
+      { t: 4, a: ua.a * 1.12, b: ua.b * 1.08, n: 2, dl: 0.9, bi: 0 },
+      { t: L * 0.26, a: ua.a, b: ua.b, n: 2, dl: 0.2, bi: 0.4 },
+      { t: L * 0.47, a: el.a, b: el.b, n: 2, dl: 0, bi: 0 },
+      { t: L * 0.6, a: fa.a, b: fa.b, n: 2, dl: 0, bi: 0.25 },
+      { t: L * 0.86, ...ell(lerp(m.forearm, m.wrist, 0.62), 0.8), n: 2, dl: 0, bi: 0 },
+      { t: L, a: wr.a, b: wr.b, n: 2.1, dl: 0, bi: 0 },
+      { t: L + hl * 0.22, a: 1.7, b: hw, n: 2.6, dl: 0, bi: 0 },
+      { t: L + hl * 0.55, a: 1.45, b: hw * 0.98, n: 2.8, dl: 0, bi: 0 },
+      { t: L + hl * 0.82, a: 1.05, b: hw * 0.82, n: 2.6, dl: 0, bi: 0 },
+      { t: L + hl, a: 0.55, b: hw * 0.4, n: 2.2, dl: 0, bi: 0 }
+    ]);
+    const sx = shHalf - ua.a * 0.75, sy = yShoulder - 1.6;
+    // Armwinkel: Arm darf Taille/Hüfte nicht schneiden
+    let al = 7 * PI / 180;
+    for (; al < 22 * PI / 180; al += 0.5 * PI / 180) {
+      let ok = true;
+      for (const y of [yWaist + 2, yBelly, yHip, ySeat]) {
+        const dz = sy - y, d = dz / Math.cos(al); if (d > L + hl * 0.7) continue;
+        const X = sx + dz * Math.tan(al), r = arm.sample(d).a, tp = torso.sample(y);
+        if (X - r < tp.a + (tp.be || 0) * 0.2 + 1.0) { ok = false; break; }
+      }
+      if (ok) break;
+    }
+    const B = { m, sex, F, H, headH, yNeck, yShoulder, yWaist, yCrotch, yArm, yChest, yUnder, yBelly, yHip, ySeat, yKnee, yCalf, yAnkle,
+      torso, leg, arm, nk, al, sx, sy, L, hl, ankleR: an.a, foot: { len: m.footLength, w: m.footWidth, X: offAnk } };
+    B.armFrame = (s, d) => armFrame(B, s, d);
+    B.head = headTrack(m, H, headH, F);
+    return B;
+  }
+
+  /* Armverlauf mit leicht gebeugtem Ellbogen */
+  function armFrame(B, s, d) {
+    const al = B.al, L = B.L, L1 = L * 0.47;
+    const d1 = norm([s * Math.sin(al), -Math.cos(al), 0.03]);
+    const d2 = norm(add(d1, [s * -0.02, 0, 0.15]));
+    const d3 = norm(add(d2, [s * -0.06, 0, 0.04]));
+    const S = [s * B.sx, B.sy, -0.8];
+    const E = add(S, scl(d1, L1)), W = add(E, scl(d2, L - L1));
+    let c, t;
+    if (d <= L1) { c = add(S, scl(d1, d)); } else if (d <= L) { c = add(E, scl(d2, d - L1)); } else { c = add(W, scl(d3, d - L)); }
+    const bl = (x, x0, w) => clamp((x - x0 + w) / (2 * w), 0, 1);
+    t = norm(add(scl(d1, 1 - bl(d, L1, 4)), scl(add(scl(d2, 1 - bl(d, L, 3)), scl(d3, bl(d, L, 3))), bl(d, L1, 4))));
+    const e2 = norm(cross(t, [1, 0, 0])), e1 = norm(cross(e2, t)); // e1 seitlich (+X), e2 nach vorne
+    return { c, t, e1: s > 0 ? e1 : scl(e1, -1), e2 };
+  }
+
+  function headTrack(m, H, headH, F) {
+    const hd = ell(m.head, 0.8);
+    const T = [0, 0.06, 0.16, 0.3, 0.4, 0.46, 0.52, 0.58, 0.64, 0.7, 0.76, 0.82, 0.9, 0.96, 1.0];
+    const fw = [0.22, 0.6, 0.85, 0.98, 1.0, 1.0, 0.99, 0.96, 0.92, 0.86, 0.8, 0.72, 0.58, 0.42, 0.24].map((v, i) => F ? v : v * (i > 8 ? 1.1 : 1.02));
+    const fd = [0.28, 0.66, 0.9, 0.99, 1.0, 1.0, 0.98, 0.95, 0.9, 0.86, 0.82, 0.78, 0.7, 0.56, 0.3];
+    const off = [-0.6, -0.6, -0.5, -0.3, -0.15, -0.05, 0.05, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.3];
+    const brow = [0, 0, 0, 0.1, 0.55, 0.35, 0, 0, 0, 0, 0, 0, 0, 0, 0].map(v => F ? v : v * 1.5);
+    const eye = [0, 0, 0, 0, 0, -0.55, -0.6, -0.2, 0, 0, 0, 0, 0, 0, 0];
+    const nose = [0, 0, 0, 0, 0, 0.25, 0.5, 0.9, 1.6, 1.3, 0.2, 0, 0, 0, 0];
+    const cheek = [0, 0, 0, 0, 0, 0, 0.3, 0.4, 0.3, 0.15, 0, 0, 0, 0, 0];
+    const lip = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.45, 0.3, 0, 0, 0];
+    const chin = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.55, 0.35, 0].map(v => F ? v : v * 1.4);
+    const ear = [0, 0, 0, 0, 0, 0.6, 1.0, 0.9, 0.4, 0, 0, 0, 0, 0, 0];
+    return { a: hd.a, b: hd.b, H: headH, top: H, Z: 1.2, tr: track(T.map((t, i) => ({ t, wa: fw[i], wb: fd[i], off: off[i], brow: brow[i], eye: eye[i], nose: nose[i], cheek: cheek[i], lip: lip[i], chin: chin[i], ear: ear[i] }))) };
+  }
+  function headP(hd, t, extra = 0) {
+    const s = hd.tr.sample(t);
+    return { a: hd.a * s.wa + extra, b: hd.b * s.wb + extra, off: hd.Z + s.off, n: 2.15, face: !extra, brow: s.brow, eye: s.eye, nose: s.nose, cheek: s.cheek, lip: s.lip, chin: s.chin, ear: s.ear };
+  }
+
+  /* ---------- Hilfsfunktionen für Ringe ---------- */
+  const NS = 64;
+  const PHIS = n => Array.from({ length: n }, (_, k) => k / n * TAU);
+  function torsoRing(B, y, N = NS) { const P = B.torso.sample(y); return PHIS(N).map(f => { const [x, z] = sect(P, f); return [x, y, z]; }); }
+  function legRing(B, s, y, N = 48) { const P = B.leg.sample(y); const cx = s * P.X; return PHIS(N).map(f => { const [x, z] = sect(P, f); return [cx + x, y, P.Z + z]; }); }
+  function armRing(B, s, d, N = 40, extra = 0) {
+    const P = B.arm.sample(d), F = B.armFrame(s, d);
+    const PP = extra ? { ...P, a: P.a + extra, b: P.b + extra } : P;
+    return PHIS(N).map(f => { const [x, z] = sect(PP, f); return add(add(F.c, scl(F.e1, x)), scl(F.e2, z)); });
+  }
+  const range = (a, b, n) => Array.from({ length: n }, (_, i) => lerp(a, b, i / (n - 1)));
+
+  /* Fuss (auch Basis für Schuhe) */
+  function footRows(B, s, o = {}) {
+    const F = B.foot, ang = 7 * PI / 180 * s, dir = [Math.sin(ang), 0, Math.cos(ang)], lat = [Math.cos(ang), 0, -Math.sin(ang)];
+    const m = o.margin || 0;
+    const kt = track([
+      { t: 0, w: 0.56, h: 6.6 }, { t: 0.1, w: 0.74, h: 7.6 }, { t: 0.28, w: 0.86, h: 7.4 }, { t: 0.45, w: 0.93, h: 6.0 },
+      { t: 0.62, w: 1.0, h: 4.5 }, { t: 0.76, w: 0.98, h: 3.5 }, { t: 0.9, w: 0.8, h: 2.6 }, { t: 0.97, w: 0.55, h: 2.0 }, { t: 1, w: 0.3, h: 1.5 }]);
+    const rows = [], N = 36, X0 = s * F.X;
+    for (const t of range(0, 1, 30)) {
+      const k = kt.sample(t), along = -F.len * 0.2 - m * 0.5 + t * (F.len + m * 1.5);
+      const w = F.w / 2 * k.w + m * 0.8, h = (k.h * (o.low || 1)) + m * 0.6 + (o.base || 0) * 0;
+      const base = o.base || 0;
+      const c = [X0 + dir[0] * along, base + (h - base) / 2 + base * 0, dir[2] * along];
+      const hh = (h - base) / 2;
+      rows.push(PHIS(N).map(f => { const cs = Math.cos(f), sn = Math.sin(f); const x = w * Math.sign(cs) * Math.pow(Math.abs(cs), 0.6), y = hh * Math.sign(sn) * Math.pow(Math.abs(sn), sn < 0 ? 0.35 : 0.85); return [c[0] + lat[0] * x, base + hh + y, c[2] + lat[2] * x]; }));
+    }
+    return { rows, dir, lat };
+  }
+
+  /* ---------- Gesamter Körper als Geometrie ---------- */
+  function geometry(B) {
+    const G = new E3D.Geo();
+    // Rumpf
+    const ty = range(B.yNeck + 1.6, B.yCrotch - 0.6, 64);
+    G.loft(ty.map(y => torsoRing(B, y)), { capBottom: true });
+    // Hals
+    const hd = B.head, yChin = hd.top - hd.H;
+    const neckRows = range(yChin + 4, B.yNeck - 2.5, 10).map((y, i, arr) => { const k = i / (arr.length - 1); const a = B.nk.a * lerp(0.95, 1.08, k), b = B.nk.b * lerp(0.95, 1.08, k), z = lerp(1.6, -0.4, k); return PHIS(40).map(f => [a * Math.cos(f), y, z + b * Math.sin(f)]); });
+    G.loft(neckRows);
+    // Kopf
+    G.loft(headRows(B), { capTop: true, capBottom: true });
+    // Beine + Füsse
+    for (const s of [-1, 1]) {
+      G.loft(range(B.yCrotch + 11, 4.2, 60).map(y => legRing(B, s, y)), { capBottom: true });
+      const fr = footRows(B, s);
+      G.loft(fr.rows, { capTop: true, capBottom: true });
+    }
+    // Arme + Hände + Daumen
+    for (const s of [-1, 1]) {
+      const ds = range(-3.5, B.L + B.hl, 60);
+      G.loft(ds.map(d => armRing(B, s, d)), { capTop: true, capBottom: true, flip: s < 0 });
+      const W = B.armFrame(s, B.L + 1.2);
+      const base = add(add(W.c, scl(W.e2, B.arm.sample(B.L).b * 0.75)), scl(W.e1, -0.3));
+      const tdir = norm(add(add(scl(W.t, 1), scl(W.e2, 0.55)), scl(W.e1, -0.25)));
+      const e1 = norm(cross(tdir, [0, 0, 1])), e2 = norm(cross(tdir, e1));
+      const rows = range(0, 6.2, 9).map((d, i) => { const r = lerp(1.15, 0.65, i / 8); const c = add(base, scl(tdir, d)); return PHIS(16).map(f => add(add(c, scl(e1, Math.cos(f) * r)), scl(e2, Math.sin(f) * r * 0.85))); });
+      G.loft(rows, { capBottom: true, capTop: true });
+    }
+    return G.normals();
+  }
+  function headRows(B, extra = 0, t0 = 0, t1 = 1, n = 34) {
+    const hd = B.head;
+    return range(t0, t1, n).map(t => { const P = headP(hd, t, extra); const y = hd.top - t * hd.H; return PHIS(48).map(f => { const [x, z] = sect(P, f); return [x, y, z]; }); });
+  }
+
+  /* ---------- Haare (vereinfachte 3D-Haarschale) ---------- */
+  function hair(B, style) {
+    const G = new E3D.Geo(), hd = B.head;
+    // [vorne, seitlich, hinten] als Vielfache der Kopfhöhe, Volumen in cm
+    const P = { kurz: [0.24, 0.42, 0.68, 0.7], mittel: [0.2, 0.92, 1.0, 1.1], lang: [0.17, 1.9, 2.5, 1.1], dutt: [0.2, 0.46, 0.6, 0.75] }[style] || [0.24, 0.42, 0.68, 0.7];
+    const [kf, ks, kb, vol] = P;
+    const kOf = f => { const fr = Math.sin(f); const k = fr >= 0 ? lerp(ks, kf, Math.pow(fr, 0.6)) : lerp(ks, kb, -fr); return k * (1 + (k > 1 ? 0.025 * Math.sin(f * 9) : 0)); };
+    const e = 2 / 2.15, wide = headP(hd, 0.46, 0);
+    const radAt = (Pp, f) => { const c = Math.cos(f), s = Math.sin(f); return [Pp.a * Math.sign(c) * Math.pow(Math.abs(c), e), Pp.b * Math.sign(s) * Math.pow(Math.abs(s), e)]; };
+    const N = 56, rows = [], R = style === 'lang' ? 34 : 22;
+    for (const u of range(0, 1, R)) {
+      rows.push(PHIS(N).map(f => {
+        const k = kOf(f), t = u * k, y = hd.top - t * hd.H;
+        const swell = vol * (0.55 + 0.45 * Math.sin(PI * Math.min(1, u * 1.6))) + (u === 0 ? 0.3 : 0);
+        let [x, z] = radAt(headP(hd, Math.min(t, 1), 0), f);
+        let off = hd.Z + hd.tr.sample(Math.min(t, 1)).off;
+        if (k > 0.85 && t > 0.46) { // Haare fallen ab der breitesten Kopfstelle gerade nach unten
+          const [wx, wz] = radAt(wide, f); const wo = hd.Z + hd.tr.sample(0.46).off;
+          if (Math.hypot(wx, wz) > Math.hypot(x, z)) { x = wx; z = wz; off = wo; }
+          if (y < B.yNeck + 4) { const tp = B.torso.sample(Math.max(y, B.yArm + 2)); const [tx, tz] = sect(tp, f);
+            const need = Math.hypot(tx, tz - (tp.off || 0) + (tp.off || 0) - off) + 1.3; const cur = Math.hypot(x, z) + swell;
+            if (need > cur) { const sc = need / Math.max(1e-3, cur); x *= sc; z *= sc; } }
+        }
+        const r = Math.hypot(x, z) || 1, extra = swell * (style === 'mittel' ? 1 + u * 0.5 : 1);
+        return [x + x / r * extra, y + (u === 0 ? vol * 0.9 : 0), off + z + z / r * extra];
+      }));
+    }
+    G.loft(rows, { capTop: true });
+    if (style === 'dutt') {
+      const c = [0, hd.top - hd.H * 0.2, hd.Z - hd.b - 1.6], r = 4.3;
+      const rows2 = range(1, -1, 12).map(v => { const yy = c[1] + v * r * 0.85, rr = r * Math.sqrt(Math.max(0.02, 1 - v * v)); return PHIS(32).map(f => [c[0] + Math.cos(f) * rr, yy, c[2] + Math.sin(f) * rr * 0.9]); });
+      G.loft(rows2, { capTop: true, capBottom: true });
+    }
+    return G.normals();
+  }
+  function openSheet(G, rows) { // offene Fläche (kein geschlossener Ring)
+    const R = rows.length, N = rows[0].length, base = G.n;
+    for (let r = 0; r < R; r++) for (let c = 0; c < N; c++) { const p = rows[r][c]; G.pos.push(p[0], p[1], p[2]); G.uv.push(c / (N - 1), r / (R - 1)); G.uvc.push(c * 0.9, r * 2.2); G.zone.push(0); G.n++; }
+    for (let r = 0; r < R - 1; r++) for (let c = 0; c < N - 1; c++) { const a = base + r * N + c, b = a + 1, d = a + N, e = d + 1; G.idx.push(a, d, b, b, d, e); }
+  }
+
+  return { build, geometry, hair, track, sect, ell, torsoRing, legRing, armRing, footRows, headRows, headP, PHIS, range, openSheet, lobe };
+})();
