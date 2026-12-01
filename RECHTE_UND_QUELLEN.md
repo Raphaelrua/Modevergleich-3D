@@ -70,6 +70,31 @@
 - **Produkte, Preise, Verfügbarkeiten:** fiktiv. Das Beispiel «Veloria – Straight Denim 01» (Veylora CHF 89.90 + 4.90, Kavelli CHF 99.00 + gratis, Orelune CHF 84.90 + 6.90) entspricht dem Projektauftrag; alle weiteren Angebote werden deterministisch aus Referenzpreisen und Händlerregeln berechnet.
 - Grössentabellen sind eigene Demo-Werte, nicht aus Tabellen realer Marken übernommen.
 
+### Stichprobe Namensprüfung (1. Dezember 2026)
+
+Einfache Websuche je Name (kein Blick in Markenregister wie Swissreg, EUIPO oder Zefix, keine Rechtsberatung). Ergebnis: **Die Namen sind nicht frei.** Fast alle werden bereits von realen Anbietern verwendet, die meisten davon im Modebereich.
+
+| Name | Rolle im Prototyp | Fund in der Websuche | Einschätzung |
+|---|---|---|---|
+| Veloria | Marke (Denim) | Mehrere Onlineshops für Damenmode, die auch Jeans unter «Veloria» verkaufen | **Kritisch** (gleiche Warenart) |
+| Avenor | Marke (Basics) | Streetwear-Label und weitere Modeshops gleichen Namens | **Kritisch** |
+| Elvane | Marke (Hemden/Blusen) | Mehrere Modelabels gleichen Namens | **Kritisch** |
+| Solenne | Marke (Strick) | Damenmode-Boutique und Bekleidungsmarke gleichen Namens | **Kritisch** |
+| Veylora | Modehaus | Mehrere Modeshops und ein «Atelier Veylora» | **Kritisch** |
+| Kavelli | Modehaus | Activewear-Marke für Damen gleichen Namens | **Kritisch** |
+| Nivaro | Modehaus | Modeshop «Nivaro Fashion» und weitere Anbieter | **Kritisch** |
+| Noveya | Marke (Tailoring) | Modeanbieter «Noveya Fashion» in sozialen Medien | Auffällig |
+| Lurevia | Marke (Kleider/Röcke) | Modeanbieter «Lurevia Fashion» und «Lurevia Studio» in sozialen Medien | Auffällig |
+| Tavelle | Modehaus | Als Modell- bzw. Produktname in der Mode verwendet; ähnlich lautende Shops | Auffällig |
+| Arvello | Marke (Jacken) | Kein gleichnamiger Treffer, aber sehr ähnliche Herrenmode-Marke «Arveilo» (verkauft Jacken) | Auffällig (Verwechslungsgefahr) |
+| Carvyn | Marke (Hosen) | Kein gleichnamiger Treffer, aber ähnlich zum Modehaus «Carven» | Auffällig (Ähnlichkeit) |
+| Pedora | Marke (Schuhe) | Kein gleichnamiger Treffer, aber ähnlich zu den Schuhmarken «Pedors» und «Pedro» | Auffällig (Ähnlichkeit) |
+| Orelune | Modehaus | Anbieter für Duftprodukte gleichen Namens | Gering (andere Branche) |
+| Sorevia | Modehaus | Anbieter für Sitzkissen gleichen Namens | Gering (andere Branche) |
+| Modevergleich | Plattform | Nur als allgemeines Wort gefunden, keine gleichnamige Plattform | Unauffällig; als beschreibender Begriff kaum schützbar |
+
+**Folgerung:** Die Aussage «rein fiktive Namen» ist so nicht haltbar. Für eine Präsentation ausserhalb des Kurses sollten Modehäuser und Marken neutralisiert werden (z. B. «Modehaus A–F», «Marke 1–9») oder die Folien sollten ausdrücklich sagen, dass kein Bezug zu gleichnamigen realen Anbietern besteht. Die Namen stehen zentral in `data/products.js`. Die Umbenennung ist **noch nicht** erfolgt.
+
 ## 9. Erforderliche Urheber- und Quellenangaben
 
 - Keine, da keine fremden Werke verwendet werden.

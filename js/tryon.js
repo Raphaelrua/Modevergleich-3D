@@ -55,7 +55,7 @@ const TryOn = (() => {
   function bodyPoly(B, y, layers) {
     let pts = deltoidPts(B, y);
     if (y >= B.yCrotch - 0.4) pts = pts.concat(torsoPts(B, y));
-    if (y < B.yCrotch + 6) pts = pts.concat(legPts(B, -1, y), legPts(B, 1, y));
+    if (y < B.yCrotch + 11) pts = pts.concat(legPts(B, -1, y), legPts(B, 1, y));
     for (const L of layers || []) { const q = L.at && L.at(y); if (q) pts = pts.concat(q); }
     return hull(pts);
   }
@@ -161,7 +161,17 @@ const TryOn = (() => {
     const hemRaw = B.yCrotch - g.inseam, hemY = Math.max(1.2, hemRaw), stack = hemRaw < 1.2;
     const ysP = range(wbY, B.yCrotch + 1, 18);
     const Gp = y => y >= B.ySeat ? lerp(g.waist, g.seat, clamp((wbY - y) / Math.max(1, wbY - B.ySeat), 0, 1)) : g.seat * lerp(1, 0.9, clamp((B.ySeat - y) / (B.ySeat - B.yCrotch), 0, 1));
-    const rowsP = ysP.map(y => { const poly = bodyPoly(B, y, layers), c = [0, centroid(poly)[1] * 0.6]; return { y, c, r: ring(poly, c, Gp(y), t) }; });
+    // Mehrweite gleichmässig um die Körperform verteilen (statt Ellipse) -> Bund und Gesäss folgen der Hüfte,
+    // zum Schritt hin läuft die Mehrweite aus, damit das Beckenteil bündig in die Hosenbeine übergeht.
+    const perim = P => { let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += Math.hypot(b[0] - a[0], b[1] - a[1]); } return s; };
+    const thighTop = g.thigh * 1.06;
+    const easeLegTop = clamp((thighTop - perim(hull(legPts(B, 1, B.yCrotch + 3)))) / TAU, 0, 5);
+    const rowsP = ysP.map(y => {
+      const poly = bodyPoly(B, y, layers), c = [0, centroid(poly)[1] * 0.6];
+      const fade = clamp((y - B.yCrotch - 1) / Math.max(1, B.ySeat - B.yCrotch - 1), 0, 1);
+      const ease = lerp(easeLegTop, clamp((Gp(y) - perim(poly)) / TAU, 0, 5), fade);
+      return { y, c, r: ring(poly, c, null, t + ease) };
+    });
     const pelvis = new E3D.Geo();
     pelvis.loft(rowsP.map(ringPts), { capBottom: true, v: rowsP.map(r => (wbY - r.y) / (wbY - B.yCrotch - 1)), zone: ri => zoneOf(rowsP[ri].y, ri, rowsP.length, 'pelvis', wbY) });
     const kneeG = g.thigh * ({ straight: 0.74, wide: 0.98, tapered: 0.66, relaxed: 0.8 }[leg] || 0.74);
@@ -174,7 +184,7 @@ const TryOn = (() => {
         for (const L of layers || []) { const q = L.legAt && L.legAt(s, y); if (q) pts = pts.concat(q); }
         const poly = hull(pts), c = [s * P.X + (leg === 'wide' ? s * 1.2 : 0), P.Z];
         const k = stack && y < 12 ? 1 + 0.04 * (1 + Math.sin(y * 1.6)) : 1;
-        return { y, c, r: ring(poly, c, Gz(y) * k, t, { round: true }) };
+        return { y, c, r: ring(poly, c, null, t + clamp((Gz(y) * k - perim(poly)) / TAU, 0, 14)) };
       });
       // Oberer Beinansatz deckt die Bundunterkante ab
       const geo = new E3D.Geo();
@@ -397,11 +407,12 @@ const TryOn = (() => {
     if (opts.base && !opts.ghost) {
       const baseIt = { p: { tex: 'cotton' }, col: '#D9D2C6', kind: 'base', pid: '_base' };
       if (!(bottom && bottom.p.type !== 'skirt') && !suitP && !dress && !(bottom && bottom.p.type === 'skirt')) {
-        const ys = range(B.yBelly - 2.5, B.yCrotch - 1, 10), rows = ys.map(y => { const poly = bodyPoly(B, y, []), c = [0, centroid(poly)[1] * 0.6]; return { y, c, r: ring(poly, c, null, 0.22) }; });
+        // Eng anliegende Shorts, die der Körperform folgen und am Schritt enden (kein «Röckchen»)
+        const ys = range(B.yHip + 1.5, B.yCrotch + 0.2, 28), rows = ys.map(y => { const poly = bodyPoly(B, y, []), c = [0, centroid(poly)[1] * 0.6]; return { y, c, r: ring(poly, c, null, 0.4) }; });
         const g1 = new E3D.Geo(); g1.loft(rows.map(ringPts), { capBottom: true }); out.push({ geo: g1, mat: mat(baseIt), pid: '_base', kind: 'base' });
       }
       if (B.F && !(dress || top)) {
-        const ys = range(B.yArm - 1.5, B.yUnder - 1.5, 10), rows = ys.map(y => { const poly = bodyPoly(B, y, []), c = [0, centroid(poly)[1] * 0.6]; return { y, c, r: ring(poly, c, null, 0.25) }; });
+        const ys = range(B.yArm - 2.5, B.yUnder - 2, 10), rows = ys.map(y => { const poly = hull(torsoPts(B, y)), c = [0, centroid(poly)[1] * 0.6]; return { y, c, r: ring(poly, c, null, 0.25) }; });
         const g2 = new E3D.Geo(); g2.loft(rows.map(ringPts)); out.push({ geo: g2, mat: mat(baseIt), pid: '_base', kind: 'base' });
       }
     }

@@ -62,16 +62,26 @@ const Avatar = (() => {
     const r = Math.hypot(x, z) || 1;
     return [x + x / r * bump, (P.off || 0) + z + z / r * bump];
   }
+  /* Gesichtszüge als weiche Erhebungen/Vertiefungen (t: 0 = Scheitel, 1 = Kinnunterkante) */
   function faceBump(P, phi) {
-    let b = 0;
-    b += P.brow * lobe(phi, PI / 2, 0.75);
-    b += P.eye * (lobe(phi, PI / 2 + 0.36, 0.18) + lobe(phi, PI / 2 - 0.36, 0.18));
-    b += P.nose * lobe(phi, PI / 2, 0.12);
-    b += P.cheek * (lobe(phi, PI / 2 + 0.9, 0.35) + lobe(phi, PI / 2 - 0.9, 0.35));
-    b += P.lip * lobe(phi, PI / 2, 0.42);
-    b += P.chin * lobe(phi, PI / 2, 0.45);
-    b += P.ear * (lobe(phi, 0.08, 0.13) + lobe(phi, PI - 0.08, 0.13));
-    return b;
+    const t = P.t, d = angd(phi, PI / 2), k = P.F ? 1 : 1.25;
+    const g = (c, w) => Math.exp(-(((t - c) / w) ** 2)), ax = w => Math.exp(-((d / w) ** 2));
+    const pair = (o, w) => lobe(phi, PI / 2 + o, w) + lobe(phi, PI / 2 - o, w);
+    const s = clamp((t - 0.47) / 0.185, 0, 1);
+    const nose = t < 0.655 ? (0.35 + 1.75 * s * s) * (t < 0.47 ? g(0.47, 0.03) : 1) : 2.1 * Math.exp(-(((t - 0.655) / 0.022) ** 2));
+    return 0.38 * k * g(0.445, 0.04) * ax(0.62)            // Brauenbogen
+      - 0.7 * g(0.505, 0.042) * pair(0.37, 0.19)           // Augenhöhlen
+      + 0.22 * g(0.508, 0.02) * pair(0.37, 0.1)            // geschlossene Lider
+      + nose * ax(0.075 + 0.07 * s)                        // Nasenrücken und -spitze
+      + 0.55 * g(0.662, 0.02) * pair(0.17, 0.075)          // Nasenflügel
+      + 0.3 * g(0.6, 0.09) * pair(0.85, 0.36)              // Wangenknochen
+      + 0.3 * g(0.775, 0.055) * ax(0.42)                   // Mundpartie
+      + 0.34 * g(0.752, 0.016) * ax(0.23)                  // Oberlippe
+      + 0.36 * g(0.798, 0.018) * ax(0.2)                   // Unterlippe
+      - 0.2 * g(0.775, 0.008) * ax(0.27)                   // Mundlinie
+      - 0.15 * g(0.835, 0.02) * ax(0.3)                    // Kinn-Lippen-Furche
+      + 0.55 * k * g(0.925, 0.05) * ax(0.42)               // Kinn
+      + 1.0 * g(0.565, 0.06) * (lobe(phi, 0.02, 0.11) + lobe(phi, PI - 0.02, 0.11)); // Ohren
   }
 
   /* ---------- Körper aus Massen ---------- */
@@ -82,7 +92,7 @@ const Avatar = (() => {
     const yCrotch = clamp(m.inseam, H * 0.4, yWaist - 16);
     const span = yNeck - yWaist, lo = yWaist - yCrotch;
     const yArm = yNeck - span * 0.27, yChest = yNeck - span * (F ? 0.43 : 0.38), yUnder = yNeck - span * 0.6;
-    const yBelly = yWaist - lo * 0.18, yHip = yWaist - lo * 0.45, ySeat = yWaist - lo * 0.72;
+    const yBelly = yWaist - lo * 0.25, yHip = yWaist - lo * 0.5, ySeat = yWaist - lo * 0.72;
     const yKnee = H * 0.285, yCalf = H * 0.205, yAnkle = H * 0.05;
 
     const nk = ell(m.neck, 1.08);
@@ -90,7 +100,7 @@ const Avatar = (() => {
     const ch = ell(m.chest - (F ? 2.3 : 1.2) * br, F ? 1.34 : 1.45);
     const ub = ell(m.underbust - (F ? 0.4 : 0.6) * br, F ? 1.38 : 1.42);
     const wa = ell(m.waist, F ? 1.4 : 1.3);
-    const be = clamp((m.belly - m.waist) * 0.24, 0, 14);
+    const be = clamp((m.belly - m.waist) * 0.24 + Math.max(0, m.belly - m.hip) * 0.22, 0, 16); // grosser Bauch wölbt sich nach vorne statt rundum
     const bel = ell(m.belly - 1.15 * be, 1.3);
     const hp = ell(m.hip, F ? 1.38 : 1.32);
     const bu = clamp((m.seat - m.hip) * 0.5 + (F ? 1.6 : 1.0), 0.5, 8);
@@ -99,16 +109,19 @@ const Avatar = (() => {
     const shHalf = m.shoulder / 2, shT = shHalf - ua.a * 0.55;
     const armA = Math.max(m.backWidth / 2 + 0.4, ch.a * 0.97);
     const seatOff = -0.6 - bu * 0.15;
+    // Vorderkante des Beckens an die Oberschenkel-Vorderseite angleichen (kein Wulst über den Beinen)
+    const thT = ell(m.thigh, 1.04), legZ = seatOff * 0.6 - 0.7, zf = thT.b * 1.1 + legZ;
+    const offSeat = Math.min(seatOff, zf + 2.2 - st.b), offLow = Math.min(seatOff, zf + 1.0 - st.b * 0.86);
 
     const torso = track([
       { t: yCrotch - 0.6, a: 2.5, b: 2, off: seatOff * 0.5, n: 2, br: 0, bu: 0, be: 0, sb: 0 },
-      { t: yCrotch + 2.2, a: st.a * 0.74, b: st.b * 0.62, off: seatOff * 0.7, n: 2.2, br: 0, bu: bu * 0.35, be: 0, sb: 0 },
-      { t: yCrotch + 6, a: st.a * 0.94, b: st.b * 0.86, off: seatOff, n: 2.3, br: 0, bu: bu * 0.9, be: 0, sb: 0 },
-      { t: ySeat, a: st.a, b: st.b, off: seatOff, n: 2.3, br: 0, bu, be: 0, sb: 0 },
-      { t: yHip, a: hp.a, b: hp.b, off: -0.3, n: 2.3, br: 0, bu: bu * 0.4, be: be * 0.45, sb: 0 },
-      { t: yBelly, a: bel.a, b: bel.b, off: 0.2, n: 2.2, br: 0, bu: 0, be, sb: 0 },
-      { t: yWaist, a: wa.a, b: wa.b, off: 0.2, n: 2.2, br: 0, bu: 0, be: be * 0.5, sb: 0 },
-      { t: yUnder, a: ub.a, b: ub.b, off: 0.4, n: 2.25, br: br * 0.3, bu: 0, be: 0, sb: 0.2 },
+      { t: yCrotch + (ySeat - yCrotch) * 0.26, a: st.a * 0.5, b: zf - 0.2, off: -0.8, n: 2.2, br: 0, bu: bu * 0.35, be: 0, sb: 0 },
+      { t: yCrotch + (ySeat - yCrotch) * 0.6, a: st.a * 0.92, b: st.b * 0.86, off: offLow, n: 2.3, br: 0, bu: bu * 0.9, be: 0, sb: 0 },
+      { t: ySeat, a: st.a, b: st.b, off: offSeat, n: 2.3, br: 0, bu, be: be * 0.4, sb: 0 },
+      { t: yHip, a: hp.a, b: hp.b, off: -0.3, n: 2.3, br: 0, bu: bu * 0.4, be: be * 0.9, sb: 0 },
+      { t: yBelly, a: bel.a, b: bel.b, off: 0.2 + Math.max(0, bel.b - Math.max(wa.b, hp.b)) * 0.7, n: 2.2, br: 0, bu: 0, be, sb: 0 },
+      { t: yWaist, a: wa.a, b: wa.b, off: 0.2, n: 2.2, br: 0, bu: 0, be: be * 0.6, sb: 0 },
+      { t: yUnder, a: ub.a, b: ub.b, off: 0.4, n: 2.25, br: br * 0.3, bu: 0, be: be * 0.15, sb: 0.2 },
       { t: yChest, a: ch.a, b: ch.b, off: F ? 0.5 : 0.8, n: 2.3, br, bu: 0, be: 0, sb: 0.5 },
       { t: (yChest + yArm) / 2, a: lerp(armA, ch.a, 0.55), b: lerp(ch.b * 0.94, ch.b, 0.55), off: 0.2, n: 2.4, br: br * 0.5, bu: 0, be: 0, sb: 0.8 },
       { t: yArm, a: armA, b: ch.b * 0.92, off: -0.4, n: 2.5, br: 0, bu: 0, be: 0, sb: 0.9 },
@@ -123,6 +136,11 @@ const Avatar = (() => {
     const offTop = Math.max(st.a * 0.98 - th.a, th.a * 0.86);
     const offKnee = Math.max(kn.a + 0.5, offTop * 0.7), offAnk = Math.max(an.a + 1.4, offTop * 0.6);
     const g = (G, r) => ell(G, r);
+    // Oberschenkelansatz vorne an den Unterbauch anschmiegen: das Bein tritt tangential aus dem Rumpf aus
+    const torsoFrontAt = (y, x) => { const P = torso.sample(y); let best = 0, bd = 1e9; for (let i = 0; i <= 40; i++) { const q = sect(P, PI / 2 - i / 40 * PI / 2); const d = Math.abs(q[0] - x); if (d < bd) { bd = d; best = q[1]; } } return best; };
+    const legBack = legZ - th.b * 1.1;
+    const legTop = (dy, a, X, drop, pull, gl) => { const F = Math.max(zf, torsoFrontAt(yCrotch + dy, X) - drop) * pull + zf * (1 - pull); return { t: yCrotch + dy, a, b: (F - legBack) / 2, X, Z: (F + legBack) / 2, n: 2.1, kc: 0, cl: glu * gl }; };
+    const glu = 2.4 + bu * 0.8; // Gesässrundung läuft weich in den Oberschenkel aus (keine harte Kante)
     const leg = track([
       { t: 4.2, ...{ a: an.a * 0.95, b: an.b }, X: offAnk, Z: -0.6, n: 2, kc: 0, cl: 0 },
       { t: yAnkle + 1, a: an.a, b: an.b, X: offAnk, Z: -0.2, n: 2, kc: 0, cl: 0 },
@@ -131,10 +149,10 @@ const Avatar = (() => {
       { t: yKnee - 4, ...g(lerp(m.knee, m.calf, 0.45), 0.98), X: lerp(offKnee, offAnk, 0.18), Z: -0.2, n: 2, kc: 0.2, cl: 0.4 },
       { t: yKnee + 1, a: kn.a, b: kn.b, X: offKnee, Z: 0.3, n: 2.1, kc: 0.7, cl: 0 },
       { t: lerp(yCrotch, yKnee, 0.5), ...g(lerp(m.thigh, m.knee, 0.48), 1.03), X: lerp(offTop, offKnee, 0.5), Z: 0.2, n: 2, kc: 0, cl: 0 },
-      { t: yCrotch - 2, a: th.a, b: th.b, X: offTop, Z: -0.2, n: 2.05, kc: 0, cl: 0 },
-      { t: yCrotch + 3, a: th.a * 1.1, b: th.b * 1.1, X: st.a * 1.0 - th.a * 1.1, Z: seatOff * 0.6, n: 2.1, kc: 0, cl: 0 },
-      { t: yCrotch + 7, a: th.a * 1.08, b: th.b * 1.1, X: st.a * 0.96 - th.a * 1.08, Z: seatOff * 0.6, n: 2.1, kc: 0, cl: 0 },
-      { t: yCrotch + 11, a: th.a * 1.05, b: th.b * 1.05, X: st.a * 0.9 - th.a * 1.05, Z: seatOff * 0.5, n: 2.1, kc: 0, cl: 0 }
+      { t: yCrotch - 2, a: th.a, b: th.b, X: offTop, Z: legZ * 0.8, n: 2.05, kc: 0, cl: glu * 0.45 },
+      legTop(3, th.a * 1.1, st.a * 1.0 - th.a * 1.1, 0.2, 0.55, 1),
+      legTop(7, th.a * 1.08, st.a * 0.96 - th.a * 1.08, 0.5, 1, 0.5),
+      legTop(11, th.a * 1.0, st.a * 0.9 - th.a * 1.05, 1.8, 1, 0)
     ]);
 
     // Arme
@@ -149,8 +167,8 @@ const Avatar = (() => {
       { t: L * 0.6, a: fa.a, b: fa.b, n: 2, dl: 0, bi: 0.25 },
       { t: L * 0.86, ...ell(lerp(m.forearm, m.wrist, 0.62), 0.8), n: 2, dl: 0, bi: 0 },
       { t: L, a: wr.a, b: wr.b, n: 2.1, dl: 0, bi: 0 },
-      { t: L + hl * 0.22, a: 1.7, b: hw, n: 2.6, dl: 0, bi: 0 },
-      { t: L + hl * 0.55, a: 1.45, b: hw * 0.98, n: 2.8, dl: 0, bi: 0 },
+      { t: L + hl * 0.22, a: 1.45, b: hw * 0.92, n: 2.8, dl: 0, bi: 0 },
+      { t: L + hl * 0.55, a: 0.95, b: hw, n: 2.6, dl: 0, bi: 0 },
       { t: L + hl * 0.82, a: 1.05, b: hw * 0.82, n: 2.6, dl: 0, bi: 0 },
       { t: L + hl, a: 0.55, b: hw * 0.4, n: 2.2, dl: 0, bi: 0 }
     ]);
@@ -202,11 +220,11 @@ const Avatar = (() => {
     const lip = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.45, 0.3, 0, 0, 0];
     const chin = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.55, 0.35, 0].map(v => F ? v : v * 1.4);
     const ear = [0, 0, 0, 0, 0, 0.6, 1.0, 0.9, 0.4, 0, 0, 0, 0, 0, 0];
-    return { a: hd.a, b: hd.b, H: headH, top: H, Z: 1.2, tr: track(T.map((t, i) => ({ t, wa: fw[i], wb: fd[i], off: off[i], brow: brow[i], eye: eye[i], nose: nose[i], cheek: cheek[i], lip: lip[i], chin: chin[i], ear: ear[i] }))) };
+    return { a: hd.a, b: hd.b, H: headH, top: H, Z: 1.2, F, tr: track(T.map((t, i) => ({ t, wa: fw[i], wb: fd[i], off: off[i], brow: brow[i], eye: eye[i], nose: nose[i], cheek: cheek[i], lip: lip[i], chin: chin[i], ear: ear[i] }))) };
   }
   function headP(hd, t, extra = 0) {
     const s = hd.tr.sample(t);
-    return { a: hd.a * s.wa + extra, b: hd.b * s.wb + extra, off: hd.Z + s.off, n: 2.15, face: !extra, brow: s.brow, eye: s.eye, nose: s.nose, cheek: s.cheek, lip: s.lip, chin: s.chin, ear: s.ear };
+    return { a: hd.a * s.wa + extra, b: hd.b * s.wb + extra, off: hd.Z + s.off, n: 2.15, face: !extra, t, F: hd.F, brow: s.brow, eye: s.eye, nose: s.nose, cheek: s.cheek, lip: s.lip, chin: s.chin, ear: s.ear };
   }
 
   /* ---------- Hilfsfunktionen für Ringe ---------- */
@@ -251,7 +269,7 @@ const Avatar = (() => {
     const neckRows = range(yChin + 4, B.yNeck - 2.5, 10).map((y, i, arr) => { const k = i / (arr.length - 1); const a = B.nk.a * lerp(0.95, 1.08, k), b = B.nk.b * lerp(0.95, 1.08, k), z = lerp(1.6, -0.4, k); return PHIS(40).map(f => [a * Math.cos(f), y, z + b * Math.sin(f)]); });
     G.loft(neckRows);
     // Kopf
-    G.loft(headRows(B), { capTop: true, capBottom: true });
+    G.loft(headRowsFine(B), { capTop: true, capBottom: true });
     // Beine + Füsse
     for (const s of [-1, 1]) {
       G.loft(range(B.yCrotch + 11, 4.2, 60).map(y => legRing(B, s, y)), { capBottom: true });
@@ -260,16 +278,40 @@ const Avatar = (() => {
     }
     // Arme + Hände + Daumen
     for (const s of [-1, 1]) {
-      const ds = range(-3.5, B.L + B.hl, 60);
+      const dK = B.L + B.hl * 0.5; // Knöchellinie: bis hier Handfläche, danach einzelne Finger
+      const ds = range(-3.5, dK, 60);
       G.loft(ds.map(d => armRing(B, s, d)), { capTop: true, capBottom: true, flip: s < 0 });
-      const W = B.armFrame(s, B.L + 1.2);
-      const base = add(add(W.c, scl(W.e2, B.arm.sample(B.L).b * 0.75)), scl(W.e1, -0.3));
-      const tdir = norm(add(add(scl(W.t, 1), scl(W.e2, 0.55)), scl(W.e1, -0.25)));
-      const e1 = norm(cross(tdir, [0, 0, 1])), e2 = norm(cross(tdir, e1));
-      const rows = range(0, 6.2, 9).map((d, i) => { const r = lerp(1.15, 0.65, i / 8); const c = add(base, scl(tdir, d)); return PHIS(16).map(f => add(add(c, scl(e1, Math.cos(f) * r)), scl(e2, Math.sin(f) * r * 0.85))); });
-      G.loft(rows, { capBottom: true, capTop: true });
+      const tube = (base, dirs, len, r0, r1, n = 12) => { // gebogener, zur Spitze verjüngter Finger
+        let c = base; const rows = [];
+        for (let i = 0; i < n; i++) {
+          const u = i / (n - 1), dir = norm(add(scl(dirs[0], 1 - u), scl(dirs[1], u)));
+          if (i) c = add(c, scl(dir, len / (n - 1)));
+          const e1 = norm(cross(dir, [0, 0, 1])), e2 = norm(cross(dir, e1));
+          const r = lerp(r0, r1, u) * (u > 0.8 ? Math.sqrt(Math.max(0.2, 1 - ((u - 0.8) / 0.2) ** 2)) : 1);
+          rows.push(PHIS(14).map(f => add(add(c, scl(e1, Math.cos(f) * r * 0.82)), scl(e2, Math.sin(f) * r))));
+        }
+        G.loft(rows, { capBottom: true, capTop: true });
+      };
+      const K = B.armFrame(s, dK - 1.4), PK = B.arm.sample(dK), kf = PK.b / 3.9;
+      const FL = [0.9, 1, 0.93, 0.74]; // Zeige-, Mittel-, Ring-, kleiner Finger
+      for (let i = 0; i < 4; i++) {
+        const off = PK.b * (0.69 - i * 0.46);
+        const base = add(K.c, scl(K.e2, off));
+        const d0 = norm(add(add(K.t, scl(K.e2, (1.5 - i) * 0.05)), scl(K.e1, -0.08)));
+        const d1 = norm(add(add(K.t, scl(K.e2, (1.5 - i) * 0.03)), scl(K.e1, -0.55))); // leicht zur Handfläche gekrümmt
+        tube(base, [d0, d1], B.hl * 0.44 * FL[i] + 1.4, PK.b * 0.245 * (i === 3 ? 0.88 : 1), PK.b * 0.21 * (i === 3 ? 0.88 : 1));
+      }
+      const W = B.armFrame(s, B.L + 2.0);
+      const tb = add(add(W.c, scl(W.e2, B.arm.sample(B.L + 2.0).b * 0.72)), scl(W.e1, -0.3));
+      tube(tb, [norm(add(add(W.t, scl(W.e2, 0.75)), scl(W.e1, -0.2))), norm(add(add(W.t, scl(W.e2, 0.3)), scl(W.e1, -0.45)))], B.hl * 0.36, PK.b * 0.3, PK.b * 0.23, 10);
     }
     return G.normals();
+  }
+  const HEAD_T = range(0, 0.4, 12).concat(range(0.41, 0.86, 58), range(0.87, 1, 9));
+  const HEAD_PHI = Array.from({ length: 96 }, (_, k) => { const th = k / 96 * TAU; return th - 0.55 * Math.sin(th - PI / 2); }); // vorne dichter für Gesichtszüge
+  function headRowsFine(B) {
+    const hd = B.head;
+    return HEAD_T.map(t => { const P = headP(hd, t, 0); const y = hd.top - t * hd.H; return HEAD_PHI.map(f => { const [x, z] = sect(P, f); return [x, y, z]; }); });
   }
   function headRows(B, extra = 0, t0 = 0, t1 = 1, n = 34) {
     const hd = B.head;
@@ -304,6 +346,15 @@ const Avatar = (() => {
       }));
     }
     G.loft(rows, { capTop: true });
+    for (const sg of [-1, 1]) { // Augenbrauen als feine, leicht geschwungene Bögen
+      const cols = 12, rowsB = [-1, 0, 1].map(q => Array.from({ length: cols }, (_, j) => {
+        const u = j / (cols - 1), f = PI / 2 + sg * (0.17 + u * 0.4);
+        const t = 0.447 - 0.014 * Math.sin(u * PI * 0.8) + q * 0.011 * (0.3 + 0.7 * Math.sin(PI * (0.12 + 0.76 * u)));
+        const Pp = headP(hd, t, 0), [x, z] = sect(Pp, f), zz = z - Pp.off, r = Math.hypot(x, zz) || 1, o = q ? 0.05 : 0.16;
+        return [x + x / r * o, hd.top - t * hd.H, z + zz / r * o];
+      }));
+      openSheet(G, sg > 0 ? rowsB : rowsB.slice().reverse());
+    }
     if (style === 'dutt') {
       const c = [0, hd.top - hd.H * 0.2, hd.Z - hd.b - 1.6], r = 4.3;
       const rows2 = range(1, -1, 12).map(v => { const yy = c[1] + v * r * 0.85, rr = r * Math.sqrt(Math.max(0.02, 1 - v * v)); return PHIS(32).map(f => [c[0] + Math.cos(f) * rr, yy, c[2] + Math.sin(f) * rr * 0.9]); });

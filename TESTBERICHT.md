@@ -54,3 +54,34 @@
 | PBR-Texturen für Stoffe | Teilweise: PBR-nahe Beleuchtung mit prozeduralen Stoffstrukturen, aber keine fotografierten Texturen. |
 
 **Fehlende Ressource:** ein nachweislich geeignet lizenziertes, realistisches Menschenmodell mit Blend Shapes (z. B. selbst aus MakeHuman exportiert oder selbst in Blender modelliert) samt Haut- und Haartexturen sowie optional Three.js (MIT-Lizenz). Mit diesen Ressourcen kann der parametrische Körper durch das realistische Modell ersetzt werden; Passformlogik, Kleidungsparameter, Preisvergleich und Oberfläche bleiben bestehen.
+
+## Nachtrag vom 1. Dezember 2026 – überarbeitete Optik
+
+Geändert wurden `js/avatar.js` und `js/tryon.js`:
+
+- **Becken und Oberschenkelansatz:** Der Rumpf ragt an Hüfte und Gesäss nicht mehr als Wulst über die Beine; die Gesässrundung läuft weich in den Oberschenkel aus.
+- **Hosen:** Die Mehrweite wird gleichmässig um die Körperform verteilt statt als Ellipse. Das Beckenteil geht bündig in die Hosenbeine über.
+- **Bauch:** Ein grosser Bauch wölbt sich stärker nach vorne statt rundum; die Bauchlinie liegt etwas tiefer.
+- **Hände:** Handfläche mit vier einzelnen Fingern und Daumen statt «Fäustling».
+- **Gesicht:** Deutlichere Nase, Brauenbogen, Augenhöhlen mit geschlossenen Lidern, Lippen, Kinn; Augenbrauen in der Haarfarbe. Weiterhin stilisiert, keine offenen Augen.
+- **Basis-Unterwäsche:** Eng anliegende Shorts und ein Bandeau, das nur den Rumpf umschliesst (vorher wie ein kurzes Röckchen bzw. über die Oberarme gespannt).
+
+**Wie geprüft:** nur von Hand im Browser (Chrome-Engine, Desktop 1440 × 900 px): Körper Frau/Mann von vorne, seitlich und hinten, Bauchumfang 112 bzw. 115 cm, sieben Outfits (Jeans, Chino, Anzug, T-Shirt, Hemd, Strick, Schuhe), Seite «Virtuelle Anprobe» mit «Passform anzeigen». Keine JavaScript-Fehler.
+
+**Nicht erneut ausgeführt:** die 34 automatisierten Playwright-Prüfungen und die Smartphone-Ansicht. Die Messwerte oben stammen vom 10. November 2026. Neu gemessen: Körper-Mesh 27 026 Vertices (vorher 19 579); Bauchwölbung bei 85 → 110 cm Bauchumfang 3,0 → 9,2 cm (vorher 3,1 → 9,1 cm).
+
+**Weiterhin sichtbar:** Weite Hosenbeine (Wide Leg) verschmelzen von vorne zu einer Fläche. Bei sehr grossem Bauch und kleiner Hüfte entsteht eine deutliche Unterkante. Lange Haare schneiden am Rücken durch Oberteile.
+
+## Nutzertests mit Personen
+
+**Stand: noch nicht durchgeführt.** Ablauf, Aufgaben und Fragebogen stehen in `NUTZERTEST_LEITFADEN.md`. Ergebnisse hier eintragen:
+
+| Nr. | Datum | Person (anonym) | Gerät / Browser | Aufgaben gelöst (von 6) | SUS-Wert (0–100) | Wichtigste Beobachtung |
+|---|---|---|---|---|---|---|
+| 1 | | | | | | |
+| 2 | | | | | | |
+| 3 | | | | | | |
+| 4 | | | | | | |
+| 5 | | | | | | |
+
+**Zusammenfassung:** (nach den Tests ausfüllen: häufigste Probleme, Durchschnitt SUS, abgeleitete Änderungen)
