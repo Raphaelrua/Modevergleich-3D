@@ -113,20 +113,22 @@ const AvatarMesh = (() => {
     const yMap = y => { let i = 0; while (i < yK.length - 2 && y > yK[i + 1][0]) i++; const a = yK[i], b = yK[i + 1]; return a[1] + (b[1] - a[1]) * (y - a[0]) / (b[0] - a[0]); };
     /* Umfänge: Verhältnis Körpermass zu Umfang des Netzes auf derselben Höhe */
     const fSeat = m.seat / 100.5, fHip = m.hip / 92.9, fBelly = m.belly / 82.8, fWaist = m.waist / 70.5, fUnder = m.underbust / 79.1;
-    const fChest = (m.chest - (F ? 2.3 : 1.2) * br) / 86, fSh = clamp((m.shoulder / 2 - 2.5) / 17, fChest * 0.92, fChest * 1.1), fNeck = clamp(m.neck / 34, 0.85, 1.25);
+    const fChest = (m.chest - (F ? 2.3 : 1.2) * br) / 86, fSh = clamp((m.shoulder / 2 - 2.5) / 17, fChest * 0.92, fChest * (F ? 1.1 : 1.2)), fNeck = clamp(m.neck / 34, 0.85, 1.25);
+    /* Das Netz ist eher weiblich gebaut. Männliche Figur: Becken schmaler und flacher, Brustkorb breiter, Kiefer kräftiger. */
+    const hx = F ? 1 : 0.93, hz = F ? 1 : 0.97, cx = F ? 1 : 1.05, cz2 = F ? 1 : 0.96, jaw = F ? 1 : 1.07;
     const TR = Avatar.track([
-      { t: 0.80, fx: fSeat, fz: fSeat }, { t: 0.90, fx: fSeat, fz: fSeat }, { t: 0.99, fx: fHip, fz: fHip }, { t: 1.05, fx: fBelly, fz: fBelly },
-      { t: 1.14, fx: fWaist, fz: fWaist }, { t: 1.23, fx: fUnder, fz: fUnder }, { t: 1.29, fx: fChest, fz: fChest },
-      { t: 1.385, fx: fSh, fz: fChest * 0.98 }, { t: 1.44, fx: fSh, fz: (fChest + fNeck) / 2 }, { t: 1.485, fx: fNeck, fz: fNeck }, { t: 1.535, fx: kh, fz: kh }, { t: 1.75, fx: kh, fz: kh }]);
+      { t: 0.80, fx: fSeat * hx, fz: fSeat * hz }, { t: 0.90, fx: fSeat * hx, fz: fSeat * hz }, { t: 0.99, fx: fHip * hx, fz: fHip }, { t: 1.05, fx: fBelly, fz: fBelly },
+      { t: 1.14, fx: fWaist, fz: fWaist }, { t: 1.23, fx: fUnder * cx, fz: fUnder * cz2 }, { t: 1.29, fx: fChest * cx, fz: fChest * cz2 },
+      { t: 1.385, fx: fSh, fz: fChest * 0.98 }, { t: 1.44, fx: fSh, fz: (fChest + fNeck) / 2 }, { t: 1.485, fx: fNeck, fz: fNeck }, { t: 1.535, fx: kh * jaw, fz: kh }, { t: 1.60, fx: kh * jaw, fz: kh }, { t: 1.66, fx: kh, fz: kh }, { t: 1.75, fx: kh, fz: kh }]);
     const LG = Avatar.track([
       { t: 0, f: m.footLength / 25.6 }, { t: 0.07, f: m.footLength / 25.6 }, { t: 0.14, f: m.ankle / 21.1 }, { t: 0.38, f: m.calf / 37.2 }, { t: 0.50, f: m.knee / 36.6 },
-      { t: 0.78, f: m.thigh / 57.9 }, { t: 0.86, f: fSeat }, { t: 0.96, f: fSeat }]);
-    const xHipJ = LEG.x(0.84) * 100 * fSeat, xAnkle = Math.max(8.5 * kV, xHipJ * 0.86);
+      { t: 0.78, f: m.thigh / 57.9 }, { t: 0.86, f: fSeat * (hx + hz) / 2 }, { t: 0.96, f: fSeat * (hx + hz) / 2 }]);
+    const xHipJ = LEG.x(0.84) * 100 * fSeat * hx, xAnkle = Math.max(8.5 * kV, xHipJ * 0.86);
     const torsoT = (x, y, z) => {
       const f = TR.sample(y); let X = x * 100 * f.fx, Y = yMap(y), Z = (z - Z0) * 100 * f.fz + 1.6 * sstep((y - 1.47) / 0.07); // Kopf leicht nach vorne: passt unter die Haarschale
       if (y > 1.20 && y < 1.36 && z > -0.02) { // Brust
         const g = Math.exp(-(((y - 1.262) / 0.055) ** 2)) * Math.exp(-(((Math.abs(x) - 0.080) / 0.058) ** 2)) * sstep((z + 0.02) / 0.05);
-        if (F) { Z += br * 0.95 * g; Y -= br * 0.15 * g; } else Z -= (1.5 - br * 0.5) * g; // das Netz hat eine leichte Brust: beim Mann abflachen
+        if (F) { Z += br * 0.95 * g; Y -= br * 0.15 * g; } else { Z -= 2.6 * g; Y += 0.8 * g; } // das Netz hat eine leichte Brust: beim Mann zu einer flachen Brust formen
       }
       return [X, Y, Z];
     };

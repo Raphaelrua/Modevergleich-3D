@@ -78,7 +78,8 @@ const Stage3D = (() => {
       if (!(has('bottom') || has('dress') || has('suitpants'))) meshes.push({ mesh: R.mesh(g.under[0]), mat: AvatarMesh.UNDER_MAT, pickId: 3 });
       if (g.under[1] && !(has('top') || has('dress') || has('outer'))) meshes.push({ mesh: R.mesh(g.under[1]), mat: AvatarMesh.UNDER_MAT, pickId: 3 });
     } else { const bg = Avatar.geometry(B); meshes.push({ mesh: R.mesh(bg), mat: skin, pickId: 1 }); bv = bg.n; }
-    meshes.push({ mesh: R.mesh(Avatar.hair(B, st.look.hair, useMesh)), mat: hairM, pickId: 2 });
+    const hairGap = has('outer') ? 4.6 : has('top') || has('dress') ? 2.8 : 1.3; // lange Haare liegen über der Kleidung
+    meshes.push({ mesh: R.mesh(Avatar.hair(BX, st.look.hair, useMesh, hairGap)), mat: hairM, pickId: 2 });
     const parts = TryOn.build(BX, its, { zones: st.zones, base: !useMesh });
     parts.forEach((o, i) => {
       const z = st.zones && st.zones[o.pid];

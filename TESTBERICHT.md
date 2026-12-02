@@ -91,6 +91,14 @@ Geändert wurden `js/avatar.js` und `js/tryon.js`:
 - **Bekannte Schwächen:** Oberteile und Jacken wirken an den Schultern breit und im Rumpf bauchig; unter dem Sakko blitzt an der Schulter stellenweise das Hemd durch; die männliche Figur hat eine eher feminine Hüfte, weil es ein Netz für beide Geschlechter ist; Taillenhöhe und Rückenlänge wirken nicht auf das Netz; lange Haare schneiden am Rücken durch Oberteile; Produktbilder im Katalog entstehen weiterhin mit der berechneten Figur.
 - **Nicht geprüft:** alle 34 Produkte einzeln, Smartphone, die 34 automatisierten Tests, der geführte Präsentationsmodus, Geschwindigkeit auf schwachen Geräten.
 
+## Nachtrag 4 vom 2. Dezember 2026 – Haare und Männerfigur
+
+- **Haare:** Statt einer glatten Haube bestehen die Frisuren aus drei Lagen mit einzelnen Strähnen. Die Spitzen und der Haaransatz laufen unregelmässig aus, der Glanz liegt als Band quer zur Faser, der Oberkopf ist gerundet, längere Frisuren haben einen Mittelscheitel. Lange Haare liegen hinten über der Kleidung statt hindurchzuschneiden. Kurzhaar und Dutt reichen tiefer an Ohr und Nacken.
+- **Männerfigur (Netz):** schmaleres und flacheres Becken, breiterer Brustkorb, flache Brust, breitere Schultern möglich, kräftigerer Kiefer.
+- **Von Hand geprüft (Desktop):** alle vier Frisuren aus der Nähe an der weiblichen Figur, Kurzhaar und Bob an der männlichen Figur, in zwei Haarfarben; Männerfigur von vorne, seitlich, hinten.
+- **Bekannte Schwächen:** Die Haare sind weiterhin Flächen mit gezeichneten Strähnen, keine einzelnen Haare; aus der Nähe wirken Spitzen und Glanzband stufig; bei Kurzhaar bleibt die Seite über dem Ohr wie rasiert; die Augen der Netz-Figur wirken dunkel.
+- **Nicht geprüft:** Haare zusammen mit jedem Kleidungsstück, die berechnete Figur mit den neuen Haaren aus der Nähe, Smartphone.
+
 ## Nutzertests mit Personen
 
 **Stand: noch nicht durchgeführt.** Ablauf, Aufgaben und Fragebogen stehen in `NUTZERTEST_LEITFADEN.md`. Ergebnisse hier eintragen:

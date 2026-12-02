@@ -323,33 +323,44 @@ const Avatar = (() => {
   }
 
   /* ---------- Haare (vereinfachte 3D-Haarschale) ---------- */
-  function hair(B, style, noBrows) {
+  function hair(B, style, noBrows, margin = 1.3) {
     const G = new E3D.Geo(), hd = B.head;
     // [vorne, seitlich, hinten] als Vielfache der Kopfhöhe, Volumen in cm
-    const P = { kurz: [0.24, 0.42, 0.68, 0.7], mittel: [0.2, 0.92, 1.0, 1.1], lang: [0.17, 1.9, 2.5, 1.1], dutt: [0.2, 0.46, 0.6, 0.75] }[style] || [0.24, 0.42, 0.68, 0.7];
+    const P = { kurz: [0.27, 0.6, 0.9, 0.7], mittel: [0.2, 0.92, 1.0, 1.1], lang: [0.17, 1.9, 2.5, 1.1], dutt: [0.22, 0.62, 0.9, 0.75] }[style] || [0.27, 0.6, 0.9, 0.7];
     const [kf, ks, kb, vol] = P;
-    const kOf = f => { const fr = Math.sin(f); const k = fr >= 0 ? lerp(ks, kf, Math.pow(fr, 0.6)) : lerp(ks, kb, -fr); return k * (1 + (k > 1 ? 0.025 * Math.sin(f * 9) : 0)); };
+    const kOf = f => { const fr = Math.sin(f); return fr >= 0 ? lerp(ks, kf, Math.pow(fr, 0.6)) : lerp(ks, kb, -fr); };
     const e = 2 / 2.15, wide = headP(hd, 0.46, 0);
     const radAt = (Pp, f) => { const c = Math.cos(f), s = Math.sin(f); return [Pp.a * Math.sign(c) * Math.pow(Math.abs(c), e), Pp.b * Math.sign(s) * Math.pow(Math.abs(s), e)]; };
-    const N = 56, rows = [], R = style === 'lang' ? 34 : 22;
-    for (const u of range(0, 1, R)) {
-      rows.push(PHIS(N).map(f => {
-        const k = kOf(f), t = u * k, y = hd.top - t * hd.H;
-        const swell = vol * (0.55 + 0.45 * Math.sin(PI * Math.min(1, u * 1.6))) + (u === 0 ? 0.3 : 0);
-        let [x, z] = radAt(headP(hd, Math.min(t, 1), 0), f);
-        let off = hd.Z + hd.tr.sample(Math.min(t, 1)).off;
-        if (k > 0.85 && t > 0.46) { // Haare fallen ab der breitesten Kopfstelle gerade nach unten
-          const [wx, wz] = radAt(wide, f); const wo = hd.Z + hd.tr.sample(0.46).off;
-          if (Math.hypot(wx, wz) > Math.hypot(x, z)) { x = wx; z = wz; off = wo; }
-          if (y < B.yNeck + 4) { const tp = B.torso.sample(Math.max(y, B.yArm + 2)); const [tx, tz] = sect(tp, f);
-            const need = Math.hypot(tx, tz - (tp.off || 0) + (tp.off || 0) - off) + 1.3; const cur = Math.hypot(x, z) + swell;
-            if (need > cur) { const sc = need / Math.max(1e-3, cur); x *= sc; z *= sc; } }
-        }
-        const r = Math.hypot(x, z) || 1, extra = swell * (style === 'mittel' ? 1 + u * 0.5 : 1);
-        return [x + x / r * extra, y + (u === 0 ? vol * 0.9 : 0), off + z + z / r * extra];
-      }));
+    const part = style !== 'kurz'; // Mittelscheitel bei längeren Frisuren
+    const N = 96, R = style === 'lang' ? 46 : 30;
+    /* Drei Lagen übereinander: innen dicht, aussen locker. Im Shader laufen die Spitzen je Lage unterschiedlich aus,
+       dadurch entstehen Strähnen und ein unregelmässiger Haaransatz statt einer glatten Haube. */
+    for (let lay = 0; lay < 3; lay++) {
+      const rows = [], out = lay * 0.3, ph = lay * 2.1;
+      for (const u of range(0, 1, R)) {
+        rows.push(PHIS(N).map(f => {
+          const k = kOf(f) * (1 + lay * 0.012), t = u * k, y = hd.top - t * hd.H;
+          const swell = vol * (0.55 + 0.45 * Math.sin(PI * Math.min(1, u * 1.6))) + (u === 0 ? 0.3 : 0);
+          let [x, z] = radAt(headP(hd, Math.min(t, 1), 0), f);
+          let off = hd.Z + hd.tr.sample(Math.min(t, 1)).off;
+          if (k > 0.85 && t > 0.46) { // Haare fallen ab der breitesten Kopfstelle gerade nach unten
+            const [wx, wz] = radAt(wide, f); const wo = hd.Z + hd.tr.sample(0.46).off;
+            if (Math.hypot(wx, wz) > Math.hypot(x, z)) { x = wx; z = wz; off = wo; }
+            if (y < B.yNeck + 7) { const tp = B.torso.sample(Math.max(y, B.yArm + 2)); const [tx, tz] = sect(tp, f);
+              const need = Math.hypot(tx, tz - off) + margin; const cur = Math.hypot(x, z) + swell; // ausserhalb von Rücken und Kleidung
+              if (need > cur) { const back = Math.sqrt(Math.max(0, -Math.sin(f))) * clamp((B.yNeck + 7 - y) / 9, 0, 1), sc = 1 + (need / Math.max(1e-3, cur) - 1) * back; x *= sc; z *= sc; } } // nur hinten: seitlich liegt das Haar auf der Schulter
+          }
+          const clump = (0.10 + 0.16 * lay) * Math.sin(f * 11 + ph) * Math.sin(f * 5.3 + ph * 0.7) * Math.min(1, u * 2.2); // Büschel
+          const dip = part ? 0.45 * Math.exp(-((angd(f, PI / 2) / 0.07) ** 2)) * Math.max(0, 1 - u * 2.2) : 0;            // Scheitel
+          const r = Math.hypot(x, z) || 1, extra = swell * (style === 'mittel' ? 1 + u * 0.5 : 1) + out + clump - dip;
+          const up = Math.max(0, 1 - t * 3.2), lift = (swell + out) * up; // am Oberkopf trägt das Haar nach oben auf, nicht zur Seite
+          if (u === 0) return [x * 0.5, y + lift, off + z * 0.5];
+          return [x + x / r * extra * (1 - up * 0.6), y + lift, off + z + z / r * extra * (1 - up * 0.6)];
+        }));
+      }
+      G.loft(rows, { capTop: true, zone: () => lay });
     }
-    G.loft(rows, { capTop: true });
+    for (let i = 0; i < G.n; i++) G.uvc[i * 2] = G.uv[i * 2] * 60; // Strähnen laufen entlang der Spalten (vom Wirbel zur Spitze), nicht schräg
     if (!noBrows) for (const sg of [-1, 1]) { // Augenbrauen als feine, leicht geschwungene Bögen
       const cols = 12, rowsB = [-1, 0, 1].map(q => Array.from({ length: cols }, (_, j) => {
         const u = j / (cols - 1), f = PI / 2 + sg * (0.17 + u * 0.4);
@@ -357,18 +368,18 @@ const Avatar = (() => {
         const Pp = headP(hd, t, 0), [x, z] = sect(Pp, f), zz = z - Pp.off, r = Math.hypot(x, zz) || 1, o = q ? 0.05 : 0.16;
         return [x + x / r * o, hd.top - t * hd.H, z + zz / r * o];
       }));
-      openSheet(G, sg > 0 ? rowsB : rowsB.slice().reverse());
+      openSheet(G, sg > 0 ? rowsB : rowsB.slice().reverse(), 3);
     }
     if (style === 'dutt') {
       const c = [0, hd.top - hd.H * 0.2, hd.Z - hd.b - 1.6], r = 4.3;
       const rows2 = range(1, -1, 12).map(v => { const yy = c[1] + v * r * 0.85, rr = r * Math.sqrt(Math.max(0.02, 1 - v * v)); return PHIS(32).map(f => [c[0] + Math.cos(f) * rr, yy, c[2] + Math.sin(f) * rr * 0.9]); });
-      G.loft(rows2, { capTop: true, capBottom: true });
+      G.loft(rows2, { capTop: true, capBottom: true, zone: () => 3 });
     }
     return G.normals();
   }
-  function openSheet(G, rows) { // offene Fläche (kein geschlossener Ring)
+  function openSheet(G, rows, zone = 0) { // offene Fläche (kein geschlossener Ring)
     const R = rows.length, N = rows[0].length, base = G.n;
-    for (let r = 0; r < R; r++) for (let c = 0; c < N; c++) { const p = rows[r][c]; G.pos.push(p[0], p[1], p[2]); G.uv.push(c / (N - 1), r / (R - 1)); G.uvc.push(c * 0.9, r * 2.2); G.zone.push(0); G.n++; }
+    for (let r = 0; r < R; r++) for (let c = 0; c < N; c++) { const p = rows[r][c]; G.pos.push(p[0], p[1], p[2]); G.uv.push(c / (N - 1), r / (R - 1)); G.uvc.push(c * 0.9, r * 2.2); G.zone.push(zone); G.n++; }
     for (let r = 0; r < R - 1; r++) for (let c = 0; c < N - 1; c++) { const a = base + r * N + c, b = a + 1, d = a + N, e = d + 1; G.idx.push(a, d, b, b, d, e); }
   }
 

@@ -123,7 +123,7 @@ const E3D = (() => {
     if(uPat==11){ return noise(c*6.0)*0.6+noise(c*18.0)*0.4; } // Velours
     if(uPat==12){ vec2 f=fract(c*3.2); return (f.x<0.5)!=(f.y<0.5)?1.0:0.35; } // Oxford
     if(uPat==13){ vec2 f=fract(c*2.6)-0.5; return 1.0-smoothstep(0.15,0.32,length(f)); } // Piqué
-    if(uPat==14){ return noise(vec2(c.x*9.0,c.y*0.35))*0.75+noise(vec2(c.x*30.0,c.y))*0.25; } // Haar
+    if(uPat==14){ return noise(vec2(c.x*13.0,c.y*0.22))*0.6+noise(vec2(c.x*42.0,c.y*0.5))*0.4; } // Haar: feine Längsfasern
     if(uPat==15){ return noise(c*4.0)*0.6+noise(c*15.0)*0.4; } // Haut
     return 0.5;
   }
@@ -135,6 +135,10 @@ const E3D = (() => {
   float ggx(vec3 N,vec3 H,float r){ float a=r*r; float a2=a*a; float d=max(dot(N,H),0.0); d=d*d*(a2-1.0)+1.0; return a2/(3.14159*d*d); }
   void main(){
     if(uCutOn>0.5){ float hw=uCut.w*(1.0-vUv.y/uCut.z); float du=abs(vUv.x-uCut.x); if(vUv.y<uCut.z && vUv.y>uCut.y && du<hw) discard; }
+    // Haar: Strähnen (ca. 4 mm) und Büschel (ca. 2 cm); die Spitzen laufen unregelmässig aus statt als glatte Kante
+    float hsid=0.0, hclump=0.0; vec3 Th=vec3(0.0,-1.0,0.0);
+    if(uPat==14){ float lay=floor(vZone+0.5); hsid=floor(vUvc.x*2.6)+lay*37.0; hclump=floor(vUvc.x*0.55)+lay*11.0;
+      if(lay<2.5){ float tip=1.0-(0.05+0.11*lay)*(0.35+0.65*hash(vec2(hclump,3.0)))-0.05*hash(vec2(hsid,7.0)); if(vUv.y>tip) discard; } }
     vec3 N=normalize(vNrm);
     bool back=!gl_FrontFacing; if(back) N=-N;
     // Struktur + Bump
@@ -144,10 +148,11 @@ const E3D = (() => {
       float e=0.035; float hx=pat(vUvc+vec2(e,0.0)), hy=pat(vUvc+vec2(0.0,e));
       vec3 dpx=dFdx(vPos), dpy=dFdy(vPos); vec2 dtx=dFdx(vUvc), dty=dFdy(vUvc);
       vec3 Tr=dpx*dty.y-dpy*dtx.y;
+      if(uPat==14){ vec3 Tv=dpy*dtx.x-dpx*dty.x; if(dot(Tv,Tv)>1e-12) Th=normalize(Tv); } // Faserrichtung
       if(dot(Tr,Tr)>1e-12){ vec3 T=normalize(Tr-N*dot(N,Tr)); vec3 B=cross(N,T);
         hx=mix(0.5,hx,aa); hy=mix(0.5,hy,aa); vec3 Np=N-uBump*((hx-h)/e*T+(hy-h)/e*B)*0.02; if(dot(Np,Np)>1e-8) N=normalize(Np); }
       if(uPat==1) alb=mix(alb,alb*1.45+0.03,h*0.35);
-      else if(uPat==14) alb*=0.75+0.5*h;
+      else if(uPat==14) alb*=(0.86+0.28*h)*(0.84+0.26*hash(vec2(hsid,1.0)))*(0.95+0.1*hash(vec2(hclump,2.0)));
       else if(uPat==15) alb*=0.96+0.08*h;
       else alb*=0.9+0.2*h;
     }
@@ -165,7 +170,13 @@ const E3D = (() => {
       float d= uSkin>0.5 ? max((nl+0.45)/1.45,0.0) : max(nl,0.0);
       vec3 H=normalize(L+V); float sp=ggx(N,H,max(ro,0.08))*uSpec*0.25*max(nl,0.0);
       vec3 dif=alb*d; if(uSkin>0.5) dif+=alb*vec3(0.22,0.05,0.02)*max(0.0,1.0-abs(nl))*0.6;
-      col+=(dif+vec3(sp))*Lc[i]; }
+      vec3 spc=vec3(sp);
+      if(uPat==14){ // Haarglanz: zwei Bänder quer zur Faser (hell und in Haarfarbe), je Strähne leicht versetzt
+        float sh2=(noise(vec2(vUvc.x*0.3,2.0))-0.5)*0.22+(hash(vec2(hsid,5.0))-0.5)*0.05; vec3 T1=normalize(Th+N*(sh2-0.10)), T2=normalize(Th+N*(sh2+0.24));
+        float a1=dot(T1,H), a2=dot(T2,H), w=smoothstep(-0.25,0.35,nl);
+        spc=(vec3(0.2)*pow(max(1.0-a1*a1,0.0),80.0)+alb*1.0*pow(max(1.0-a2*a2,0.0),12.0))*w*uSpec;
+        dif=alb*max((nl+0.3)/1.3,0.0); }
+      col+=(dif+spc)*Lc[i]; }
     float fres=pow(1.0-max(dot(N,V),0.0),4.0);
     col+=alb*uSheen*fres*1.2;
     vec3 sky=vec3(0.95,0.93,0.9), gnd=vec3(0.55,0.5,0.45);
