@@ -10,7 +10,7 @@ const Stage3D = (() => {
   const cam = { yaw: 0.35, pitch: 0.06, zoom: 1, auto: false };
   let cfg = { focus: null, fit: false, onPick: null, hideOthers: false };
   let items = [], meshes = [], body = null, dirty = true, sel = -1, t0 = performance.now(), lastSig = '';
-  let H = 168, yChest = 120, stats = {};
+  let H = 168, yChest = 120, stats = {}, defaultModel = 'calc';
 
   function init() {
     if (canvas) return ok;
@@ -59,18 +59,27 @@ const Stage3D = (() => {
   function refresh() {
     if (!ok || !host) return;
     const st = cfg.source ? cfg.source() : null; if (!st) return;
-    const sig = JSON.stringify([st.m, st.sex, st.look, st.items.map(i => [i.pid, i.col, i.g.size, i.kind]), cfg.fit, cfg.focus, st.zones]);
+    const useMesh = (st.model || defaultModel) === 'netz' && typeof AvatarMesh !== 'undefined' && AvatarMesh.ready;
+    const sig = JSON.stringify([useMesh, st.m, st.sex, st.look, st.items.map(i => [i.pid, i.col, i.g.size, i.kind]), cfg.fit, cfg.focus, st.zones]);
     if (sig === lastSig) { dirty = true; return; }
     lastSig = sig;
     meshes.forEach(x => x.mesh.del()); meshes = [];
     const B = Avatar.build(st.m, st.sex); H = st.m.height; yChest = B.yChest;
     const skin = { color: E3D.hex2lin(st.look.skin), rough: 0.55, spec: 0.32, sheen: 0.12, skin: true, pat: 'skin', inner: 1 };
     const hairM = { color: E3D.hex2lin(st.look.hairColor), rough: 0.42, spec: 0.55, sheen: 0.3, pat: 'hair', inner: 0.9 };
-    const bg = Avatar.geometry(B); meshes.push({ mesh: R.mesh(bg), mat: skin, pickId: 1 }); const bv = bg.n;
-    meshes.push({ mesh: R.mesh(Avatar.hair(B, st.look.hair)), mat: hairM, pickId: 2 });
+    let bv, BX = B;
     let its = st.items;
     if (cfg.fit && cfg.focus) its = its.filter(i => i.pid === cfg.focus);
-    const parts = TryOn.build(B, its, { zones: st.zones, base: true });
+    const has = k => its.some(i => i.kind === k);
+    if (useMesh) { // Körper-Netz statt berechneter Figur; die Kleidung wird um das Netz gebaut
+      const g = AvatarMesh.geometry(B, { noFeet: has('shoes') }); bv = g.body.n; BX = g.BX;
+      meshes.push({ mesh: R.mesh(g.body), mat: { ...skin, pat: 'none' }, pickId: 1 });
+      g.eyes.forEach((e, i) => meshes.push({ mesh: R.mesh(e), mat: AvatarMesh.EYE_MATS[i], pickId: 1 }));
+      if (!(has('bottom') || has('dress') || has('suitpants'))) meshes.push({ mesh: R.mesh(g.under[0]), mat: AvatarMesh.UNDER_MAT, pickId: 3 });
+      if (g.under[1] && !(has('top') || has('dress') || has('outer'))) meshes.push({ mesh: R.mesh(g.under[1]), mat: AvatarMesh.UNDER_MAT, pickId: 3 });
+    } else { const bg = Avatar.geometry(B); meshes.push({ mesh: R.mesh(bg), mat: skin, pickId: 1 }); bv = bg.n; }
+    meshes.push({ mesh: R.mesh(Avatar.hair(B, st.look.hair, useMesh)), mat: hairM, pickId: 2 });
+    const parts = TryOn.build(BX, its, { zones: st.zones, base: !useMesh });
     parts.forEach((o, i) => {
       const z = st.zones && st.zones[o.pid];
       meshes.push({ mesh: R.mesh(o.geo), mat: { ...o.mat, zc: z ? TryOn.zoneColors(z) : null }, pickId: o.pid === cfg.focus ? 10 : 3, pid: o.pid });
@@ -113,5 +122,5 @@ const Stage3D = (() => {
   function setFit(v) { cfg.fit = v; sel = -1; lastSig = ''; refresh(); }
   function setSel(z) { sel = z; dirty = true; }
   function sync() { if (cfg.onCam) cfg.onCam(cam); }
-  return { mount, refresh, view, rotate, zoom, reset, setAuto, setFit, setSel, get ok() { return ok; }, get stats() { return stats; }, cam, get cfg() { return cfg; } };
+  return { mount, refresh, view, rotate, zoom, reset, setAuto, setFit, setSel, get ok() { return ok; }, get stats() { return stats; }, cam, get cfg() { return cfg; }, setModel(v) { defaultModel = v; lastSig = ''; refresh(); } };
 })();

@@ -38,6 +38,13 @@
 - Haare: vereinfachte 3D-Haarschale (vier Frisuren), keine Einzelsträhnen.
 - **Wichtige Einschränkung:** Die Figur ist **stilisiert** und **nicht fotorealistisch** (kein modelliertes Gesicht mit Augen, keine fotobasierte Hauttextur, vereinfachte Hände und Füsse). Siehe Abschnitt 11.
 
+### Netz-Figur: fremdes Körper-Netz (seit 1. Dezember 2026)
+
+- **Was:** Die Standardfigur ist neu ein fertiges Menschen-Netz (14 517 Punkte, 26 756 Dreiecke) samt Augen. Über den Umschalter «Netz-Figur / Berechnet» unter der 3D-Ansicht lässt sich die frühere, selbst berechnete Figur weiterhin wählen.
+- **Dateien:** `js/body-mesh-data.js` enthält die Punkte und Dreiecke aus `body_base.glb` und `eyes.glb` des Projektinhabers (aus dessen früherem Prototyp «FitScan 3D»). `js/avatar-mesh.js` ist eigener Code: Er verformt das Netz nach den Körpermassen und liefert der Kleidung die Körperquerschnitte. Die Kleidung selbst bleibt eigene, berechnete Geometrie.
+- **Herkunft und Lizenz:** Laut Projektinhaber (Angabe vom 2. Dezember 2026) stammt das Netz aus MakeHuman und steht unter CC0 (gemeinfrei, keine Namensnennung nötig). Das deckt sich mit dem Kommentar im FitScan-Quelltext. **Nicht geprüft:** MakeHuman-Version, Exportweg und ein schriftlicher Lizenznachweis liegen dem Projekt nicht bei; vor einer geschäftlichen Nutzung nachtragen.
+- **Folge:** Die Aussage «keine fremden 3D-Modelle» gilt nur noch für den Modus «Berechnet», für die Kleidung und für die Produktbilder.
+
 ## 4. Herkunft der 3D-Kleidungsmodelle
 
 - **Eigenentwicklung, kein externes Modell.** Jedes der 34 Produkte hat ein parametrisches 3D-Modell, das aus Produkttyp, Schnitt, Grössentabelle und den aktuellen Körpermassen erzeugt wird (Oberteile, Ärmel, Kragen, Kapuze, Hosen mit Bund und Beinen, Röcke mit Falten, Kleider, Jacken mit Steppung, Blazer mit Revers, Schuhe mit Sohle).

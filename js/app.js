@@ -25,6 +25,8 @@ const ALL_KEYS = MEASURES.map(r => r[0]);
 /* ---------- Zustand ---------- */
 function demoAvatar(sex) { return { sex, skin: sex === 'D' ? 1 : 2, hair: sex === 'D' ? 'lang' : 'kurz', hairColor: sex === 'D' ? 0 : 1, shape: 'neutral', m: defaultMeasures(sex) }; }
 const S = { fashion: 'D', av: demoAvatar('D'), mode: 'simple', estimate: false, outfit: {}, sel: {}, favs: [], outfits: [], persist: false, entered: [], source: 'demo', tour: -1, fit: false, visited: false, savedAt: null };
+S.model = typeof AvatarMesh !== 'undefined' && AvatarMesh.ready ? 'netz' : 'calc'; // Figur: Körper-Netz, falls vorhanden, sonst berechnet
+Stage3D.setModel(S.model);
 (function load() {
   const p = store.get(K_PREFS, null);
   if (p) { S.fashion = p.fashion || 'D'; S.favs = (p.favs || []).filter(id => P_BY_ID[id]); S.outfits = p.outfits || []; S.persist = !!p.persist; S.visited = !!p.visited; }
@@ -83,7 +85,7 @@ function stageSource(focusPid) {
   return () => {
     const zones = {};
     if (focusPid && P_BY_ID[focusPid]) { const p = P_BY_ID[focusPid], s = getSel(p); zones[focusPid] = evaluateSize(p, S.av.m, s.si, s.li).zones; }
-    return { m: S.av.m, sex: S.av.sex, look: { skin: SKIN_TONES[S.av.skin], hair: S.av.hair, hairColor: HAIR_COLORS[S.av.hairColor][1] }, items: outfitItems(), zones };
+    return { m: S.av.m, sex: S.av.sex, model: S.model, look: { skin: SKIN_TONES[S.av.skin], hair: S.av.hair, hairColor: HAIR_COLORS[S.av.hairColor][1] }, items: outfitItems(), zones };
   };
 }
 let rafR = false;
@@ -155,7 +157,7 @@ function stageHTML(id, o = {}) {
     <div class="st-zoom"><button class="icon-btn" data-a="z-in" aria-label="Vergrössern" title="Vergrössern">+</button><button class="icon-btn" data-a="z-out" aria-label="Verkleinern" title="Verkleinern">−</button><button class="icon-btn" data-a="cam-reset" aria-label="Kamera zurücksetzen" title="Kamera zurücksetzen">⟲</button></div>
     <span class="st-hint">Ziehen = drehen · Mausrad/Pinch = Zoom${o.pick ? ' · Klick auf Zone = Erklärung' : ''}</span>
     ${o.pop ? '<div class="zpop" id="zpop" hidden></div>' : ''}</div>
-    ${o.tools !== false ? `<div class="st-tools"><div class="seg" role="group" aria-label="Körperform des Avatars"><button class="${S.av.sex === 'D' ? 'on' : ''}" data-a="av-sex" data-sex="D">Weiblich</button><button class="${S.av.sex === 'H' ? 'on' : ''}" data-a="av-sex" data-sex="H">Männlich</button></div><div class="grp" role="group" aria-label="Ansicht"><button class="chip" data-a="view" data-v="front">Vorne</button><button class="chip" data-a="view" data-v="side">Seite</button><button class="chip" data-a="view" data-v="back">Hinten</button><button class="chip" data-a="spin" aria-pressed="false">360° drehen</button></div></div>` : ''}`;
+    ${o.tools !== false ? `<div class="st-tools"><div class="seg" role="group" aria-label="Körperform des Avatars"><button class="${S.av.sex === 'D' ? 'on' : ''}" data-a="av-sex" data-sex="D">Weiblich</button><button class="${S.av.sex === 'H' ? 'on' : ''}" data-a="av-sex" data-sex="H">Männlich</button></div>${typeof AvatarMesh !== 'undefined' && AvatarMesh.ready ? `<div class="seg" role="group" aria-label="Figur"><button class="${S.model === 'netz' ? 'on' : ''}" data-a="body-model" data-v="netz">Netz-Figur</button><button class="${S.model !== 'netz' ? 'on' : ''}" data-a="body-model" data-v="calc">Berechnet</button></div>` : ''}<div class="grp" role="group" aria-label="Ansicht"><button class="chip" data-a="view" data-v="front">Vorne</button><button class="chip" data-a="view" data-v="side">Seite</button><button class="chip" data-a="view" data-v="back">Hinten</button><button class="chip" data-a="spin" aria-pressed="false">360° drehen</button></div></div>` : ''}`;
 }
 function syncCamTools(cam) { const sp = $('[data-a=spin]'); if (sp) { sp.classList.toggle('on', cam.auto); sp.setAttribute('aria-pressed', cam.auto); } }
 
@@ -700,6 +702,7 @@ const ACT = {
   'av-haircol': b => { S.av.hairColor = +b.dataset.v; autosave(); rerender(true); },
   mode: b => { S.mode = b.dataset.v; autosave(); rerender(true); },
   estimate: b => { S.estimate = b.checked; },
+  'body-model': b => { if ((S.model || 'calc') === b.dataset.v) return; S.model = b.dataset.v; Stage3D.setModel(S.model); rerender(true); toast(S.model === 'netz' ? 'Figur aus dem Körper-Netz' : 'Berechnete Figur'); },
   'load-example': () => { const keep = { skin: S.av.skin, hair: S.av.hair, hairColor: S.av.hairColor }; S.av = { ...demoAvatar(S.av.sex), ...keep }; S.source = 'demo'; S.entered = []; autosave(); onBodyChanged(); toast('Beispielwerte geladen'); },
   'reset-body': () => { S.av = demoAvatar(S.av.sex); S.entered = []; S.source = 'demo'; autosave(); rerender(true); toast('Körperdaten zurückgesetzt'); },
   persist: b => { S.persist = b.checked; savePrefs(); if (S.persist) { saveBody(true); toast('Körperdaten werden lokal gespeichert'); } else { store.del(K_BODY); S.savedAt = null; toast('Lokale Körperdaten gelöscht'); } updateSaveStatus(); },

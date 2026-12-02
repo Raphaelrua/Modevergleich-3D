@@ -37,19 +37,23 @@ const TryOn = (() => {
     return best;
   }
   const perim = P => { let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += Math.hypot(b[0] - a[0], b[1] - a[1]); } return s; };
+  /* Körper-Netz: Umfänge je Zeile glätten, sonst schwankt die Mehrweite und der Stoff bekommt Querrillen */
+  const smoothArr = (a, it) => { for (let n = 0; n < it; n++) { const q = a.slice(); for (let i = 1; i < a.length - 1; i++) a[i] = (q[i - 1] + 2 * q[i] + q[i + 1]) / 4; } return a; };
   const centroid = P => { let x = 0, z = 0; P.forEach(p => { x += p[0]; z += p[1]; }); return [x / P.length, z / P.length]; };
 
   /* ---------- Körperquerschnitte ---------- */
   const N = 64;
   const PH = PHIS(N);
-  function torsoPts(B, y) { const P = B.torso.sample(Math.max(y, B.yCrotch - 0.5)); return PHIS(48).map(f => sect(P, f)); }
-  function legPts(B, s, y) { const P = B.leg.sample(y); return PHIS(36).map(f => { const [x, z] = sect(P, f); return [s * P.X + x, P.Z + z]; }); }
+  /* Mit Körper-Netz (B.mx) kommen die Querschnitte direkt aus dem Netz, sonst aus der berechneten Figur */
+  const armLocal = (B, d, n) => (B.mx && B.mx.arm(d)) || PHIS(n).map(f => sect(B.arm.sample(d), f));
+  function torsoPts(B, y) { if (B.mx) { const q = B.mx.torso(Math.max(y, B.yCrotch - 0.5)); if (q) return q; } const P = B.torso.sample(Math.max(y, B.yCrotch - 0.5)); return PHIS(48).map(f => sect(P, f)); }
+  function legPts(B, s, y) { if (B.mx) { const q = B.mx.leg(s, y); if (q) return q; } const P = B.leg.sample(y); return PHIS(36).map(f => { const [x, z] = sect(P, f); return [s * P.X + x, P.Z + z]; }); }
   function deltoidPts(B, y) { // Oberarmansatz in die Hülle einbeziehen -> natürliche Schulter
-    if (y > B.yShoulder + 2 || y < B.yArm - 6) return [];
+    if (y > B.yShoulder + 2 || y < B.yArm - (B.mx ? 0.5 : 6)) return [];
     const out = [];
-    for (const s of [-1, 1]) for (const d of [-3, -1, 1, 3, 5, 7]) {
+    for (const s of [-1, 1]) for (const d of (B.mx ? [-1, 1, 3] : [-3, -1, 1, 3, 5, 7])) {
       const F = B.armFrame(s, d); if (Math.abs(F.c[1] - y) > 2.2) continue;
-      const P = B.arm.sample(d); PHIS(16).forEach(f => { const [x, z] = sect(P, f); const q = add(add(F.c, scl(F.e1, x)), scl(F.e2, z)); out.push([q[0], q[2]]); });
+      armLocal(B, d, 16).forEach(([x, z]) => { const q = add(add(F.c, scl(F.e1, x)), scl(F.e2, z)); out.push([q[0], q[2]]); });
     }
     return out;
   }
@@ -87,6 +91,13 @@ const TryOn = (() => {
   function smoothRows(rows, it = 1) { // leichte vertikale Glättung gegen Kanten
     for (let n = 0; n < it; n++) for (let i = 1; i < rows.length - 1; i++) for (let k = 0; k < N; k++) rows[i].r[k] = Math.max(rows[i].r[k], (rows[i - 1].r[k] + rows[i + 1].r[k]) / 2 * 0.98);
   }
+  /* Körper-Netz: Querschnitte schwanken von Zeile zu Zeile leicht – Kerben auffüllen, damit der Stoff glatt fällt */
+  function fill(B, rows, it = 3) {
+    if (!B.mx) return;
+    for (let n = 0; n < it; n++) for (let i = 1; i < rows.length - 1; i++) { const a = rows[i - 1].r, b = rows[i].r, c = rows[i + 1].r; for (let k = 0; k < b.length; k++) { const v = (a[k] + 2 * b[k] + c[k]) / 4; if (v > b[k]) b[k] = v; } }
+    const base = rows.map(r => r.r.slice()); // danach leicht glätten, höchstens 2 mm unter die aufgefüllte Form
+    for (let n = 0; n < 6; n++) { const prev = rows.map(r => r.r.slice()); for (let i = 1; i < rows.length - 1; i++) for (let k = 0; k < prev[i].length; k++) rows[i].r[k] = Math.max(base[i][k] - 0.3, (prev[i - 1][k] + 2 * prev[i][k] + prev[i + 1][k]) / 4); }
+  }
   const ringPts = (row) => PH.map((f, k) => [row.c[0] + Math.cos(f) * row.r[k], row.y, row.c[1] + Math.sin(f) * row.r[k]]);
   const asLayer = rows => layerFrom(rows.map(r => ({ y: r.y, pts: PH.map((f, k) => [r.c[0] + Math.cos(f) * r.r[k], r.c[1] + Math.sin(f) * r.r[k]]) })));
 
@@ -112,18 +123,21 @@ const TryOn = (() => {
       return g.belly * 1.02 + Math.max(0, B.yHip - y) * (outer ? 0.32 : 0.12);
     };
     const ys = range(yTop, hemY, Math.max(30, Math.round((yTop - hemY) / 1.6)));
-    const rows = ys.map(y => {
-      const poly = bodyPoly(B, y, layers), c = y >= B.yCrotch + 2 ? [0, centroid(poly)[1] * 0.6] : [0, centroid(poly)[1]];
+    const polys = ys.map(y => bodyPoly(B, y, layers)), pers = smoothArr(polys.map(perim), B.mx ? 6 : 0), czs = smoothArr(polys.map(q => centroid(q)[1]), B.mx ? 4 : 0);
+    const rows = ys.map((y, ri) => {
+      const poly = polys[ri], c = y >= B.yCrotch + 2 ? [0, czs[ri] * 0.6] : [0, czs[ri]];
       let G = Gat(y);
       const puff = p.type === 'puffer' ? (fz => 1 + 0.03 * Math.abs(Math.sin(PI * (yTop - y) / 7.5))) : null;
       // Mehrweite gleichmässig um die Körperform verteilen: das Oberteil folgt Brust, Bauch und Gesäss, statt als Ellipse abzustehen
-      const ease = G ? clamp((G - perim(poly)) / TAU, 0, 30) : 0;
+      const ease = G ? clamp((G - pers[ri]) / TAU, 0, 30) : 0;
       const r = ring(poly, c, null, (y > B.yShoulder - 1 ? t * 0.7 + 0.2 : t) + ease, { mod: puff });
       if (['Oversize', 'Relaxed'].includes(p.cut) && y <= B.yShoulder - 1.5 && y >= B.yArm - 3) { // überschnittene Schulter
         PH.forEach((ff, k) => { const lat = Math.abs(Math.cos(ff)); if (lat > 0.9) r[k] = Math.max(r[k], shA * lat); });
       }
       return { y, c, r };
     });
+    if (B.mx) drape(rows, rows.findIndex(r => r.y < B.yArm - 0.5), 1.0); // unter der Achsel läuft die Schulterweite schräg aus statt als Stufe
+    fill(B, rows);
     const chestIdx = rows.findIndex(r => r.y < B.yChest);
     const loose = ['Relaxed', 'Oversize'].includes(p.cut) || outer || p.type === 'blouse' || p.type === 'shirt' || (dress && f.skirt === 'flare');
     drape(rows, chestIdx, dress ? (f.skirt === 'flare' ? 0.15 : 1.2) : loose ? 0.25 : 0.9);
@@ -142,7 +156,7 @@ const TryOn = (() => {
     const d0 = p.cut === 'Oversize' ? 4 : 1.5, dEnd = clamp(g.sleeve - 2, 7, L + 3.5), short = dEnd < L * 0.5;
     const ds = range(d0, dEnd, Math.max(10, Math.round((dEnd - d0) / 1.6)));
     const rows = ds.map(d => {
-      const P = B.arm.sample(Math.min(d, L + 2)), body = PHIS(36).map(f => sect(P, f));
+      const body = armLocal(B, Math.min(d, L + 2), 36);
       let pts = body; if (under) { const u = under(d); if (u) pts = pts.concat(u); }
       const poly = hull(pts);
       let G = short ? lerp(topG, topG * 0.9, d / Math.max(1, dEnd)) * (p.slot === 'dress' ? 1.2 : 1) : lerp(topG, cuffG, clamp(d / L, 0, 1));
@@ -150,6 +164,7 @@ const TryOn = (() => {
       const puff = p.type === 'puffer' ? 1 + 0.035 * Math.abs(Math.sin(PI * d / 7.5)) : 1;
       return { d, r: ring(poly, [0, 0], G, t, { round: true }).map(v => v * puff) };
     });
+    fill(B, rows);
     const pts3 = rows.map(row => { const F = B.armFrame(s, row.d); return PH.map((f, k) => add(add(F.c, scl(F.e1, Math.cos(f) * row.r[k])), scl(F.e2, Math.sin(f) * row.r[k]))); });
     const geo = new E3D.Geo();
     geo.loft(pts3, { flip: s < 0, v: rows.map((r, i) => i / (rows.length - 1)), zone: (ri) => zoneOf(rows[ri].d, ri, rows.length, 'sleeve', dEnd) });
@@ -168,12 +183,14 @@ const TryOn = (() => {
     // zum Schritt hin läuft die Mehrweite aus, damit das Beckenteil bündig in die Hosenbeine übergeht.
     const thighTop = g.thigh * 1.06;
     const easeLegTop = clamp((thighTop - perim(hull(legPts(B, 1, B.yCrotch + 3)))) / TAU, 0, 5);
-    const rowsP = ysP.map(y => {
-      const poly = bodyPoly(B, y, layers), c = [0, centroid(poly)[1] * 0.6];
+    const polysP = ysP.map(y => bodyPoly(B, y, layers)), persP = smoothArr(polysP.map(perim), B.mx ? 4 : 0);
+    const rowsP = ysP.map((y, ri) => {
+      const poly = polysP[ri], c = [0, centroid(poly)[1] * 0.6];
       const fade = clamp((y - B.yCrotch - 1) / Math.max(1, B.ySeat - B.yCrotch - 1), 0, 1);
-      const ease = lerp(easeLegTop, clamp((Gp(y) - perim(poly)) / TAU, 0, 5), fade);
+      const ease = lerp(easeLegTop, clamp((Gp(y) - persP[ri]) / TAU, 0, 5), fade);
       return { y, c, r: ring(poly, c, null, t + ease) };
     });
+    fill(B, rowsP);
     const pelvis = new E3D.Geo();
     pelvis.loft(rowsP.map(ringPts), { capBottom: true, v: rowsP.map(r => (wbY - r.y) / (wbY - B.yCrotch - 1)), zone: ri => zoneOf(rowsP[ri].y, ri, rowsP.length, 'pelvis', wbY) });
     const kneeG = g.thigh * ({ straight: 0.74, wide: 0.98, tapered: 0.66, relaxed: 0.8 }[leg] || 0.74);
@@ -188,6 +205,7 @@ const TryOn = (() => {
         const k = stack && y < 12 ? 1 + 0.04 * (1 + Math.sin(y * 1.6)) : 1;
         return { y, c, r: ring(poly, c, null, t + clamp((Gz(y) * k - perim(poly)) / TAU, 0, 14)) };
       });
+      fill(B, rows);
       // Oberer Beinansatz deckt die Bundunterkante ab
       const geo = new E3D.Geo();
       geo.loft(rows.map(ringPts), { v: rows.map(r => (B.yCrotch + 3 - r.y) / (B.yCrotch + 3 - hemY)), zone: ri => zoneOf(rows[ri].y, ri, rows.length, 'leg', hemY) });
@@ -205,7 +223,9 @@ const TryOn = (() => {
     const Gz = y => y >= B.ySeat ? lerp(g.waist, g.seat, clamp((wbY - y) / (wbY - B.ySeat), 0, 1)) : lerp(g.seat, g.seat * flare, clamp((B.ySeat - y) / Math.max(1, B.ySeat - hemY), 0, 1));
     const ys = range(wbY, hemY, Math.max(24, Math.round((wbY - hemY) / 1.7)));
     const rows = ys.map(y => { const poly = bodyPoly(B, y, layers), c = [0, centroid(poly)[1] * 0.7]; return { y, c, r: ring(poly, c, Gz(y), y < B.yCrotch ? t + 0.8 : t) }; });
+    fill(B, rows);
     drape(rows, rows.findIndex(r => r.y < B.ySeat), 0.08);
+    if (B.mx) { const i0 = rows.findIndex(r => r.y < B.ySeat - 4); if (i0 > 0) for (let n = 0; n < 5; n++) { const q = rows.map(r => r.r.slice()); for (let i = i0; i < rows.length - 1; i++) for (let k = 0; k < N; k++) rows[i].r[k] = (q[i - 1][k] + 2 * q[i][k] + q[i + 1][k]) / 4; } } // frei fallender Rockteil: glatt
     if (f.skirt === 'pleat') rows.forEach(r => { if (r.y < B.yHip) r.r = r.r.map((v, k) => v * (1 + 0.028 * Math.abs(Math.sin(PH[k] * 20)) * clamp((B.yHip - r.y) / 10, 0, 1))); });
     const geo = new E3D.Geo();
     geo.loft(rows.map(ringPts), { v: rows.map(r => (wbY - r.y) / (wbY - hemY)), zone: ri => zoneOf(rows[ri].y, ri, rows.length, 'skirt', hemY) });
@@ -215,7 +235,7 @@ const TryOn = (() => {
   /* Kragen, Bündchen, Kapuze */
   function collar(B, it, pad) {
     const p = it.p, nk = B.nk, geo = new E3D.Geo(), type = p.type, neck = p.fit.neck;
-    const ringAt = (y, ex, zoff = 0) => PH.map(f => [(nk.a + ex) * Math.cos(f), y, zoff - 0.2 + (nk.b + ex) * Math.sin(f)]);
+    const ringAt = (y, ex, zoff = 0) => PH.map(f => [(nk.a + ex) * Math.cos(f), y, (B.nkZ || 0) + zoff - 0.2 + (nk.b + ex) * Math.sin(f)]);
     if (neck === 'collar' || neck === 'polo') {
       const ex = 0.9 + pad;
       geo.loft([ringAt(B.yNeck + 3.6, ex, 0.4), ringAt(B.yNeck + 1.5, ex + 0.1, 0.2), ringAt(B.yNeck - 0.5, ex + 0.3)], { v: [0, 0.5, 1] }); // Kragensteg
@@ -254,7 +274,7 @@ const TryOn = (() => {
     if (t === 'boot') {
       shaft = new E3D.Geo();
       const X = s * (ghostX !== undefined ? ghostX : B.foot.X);
-      const rows = range(16.5, 3.5, 8).map(y => { const Pl = B.leg.sample(Math.max(y, 4.5)); const r = Math.max(Pl.a, Pl.b) + 0.9 + (y < 8 ? (8 - y) * 0.5 : 0); return PH.map(f => [X + Math.cos(f) * r, y, -1.2 + Math.sin(f) * r * (y < 8 ? 1.25 : 1.05)]); });
+      const rows = range(16.5, 3.5, 8).map(y => { const Pl = B.leg.sample(Math.max(y, 4.5)); const r = Math.max(Pl.a, Pl.b) + 0.9 + (y < 8 ? (8 - y) * 0.5 : 0); return PH.map(f => [(B.mx ? s * Pl.X : X) + Math.cos(f) * r, y, (B.mx ? Pl.Z : -1.2) + Math.sin(f) * r * (y < 8 ? 1.25 : 1.05)]); });
       shaft.loft(rows, { v: rows.map((_, i) => i / 7) });
     }
     return { geo, sole, shaft, open };
@@ -432,7 +452,7 @@ const TryOn = (() => {
         if (sh.shaft) push(sh.shaft, shoes, { map: detailTex(shoes.p, 'shaft') }, 'shaft');
         if (sh.open) push(sh.open, { ...shoes, col: '#2B2420' }, { pat: 'none', rough: 0.9, spec: 0, inner: 1 }, 'open');
       }
-      if (shoes.p.type === 'boot') shoeLayer = { legAt: (s, y) => { if (y > 17) return null; const Pl = B.leg.sample(Math.max(y, 4.5)); const r = Math.max(Pl.a, Pl.b) + 1.3; return PHIS(24).map(f => [s * B.foot.X + Math.cos(f) * r, -1.2 + Math.sin(f) * r * 1.1]); } };
+      if (shoes.p.type === 'boot') shoeLayer = { legAt: (s, y) => { if (y > 17) return null; const Pl = B.leg.sample(Math.max(y, 4.5)); const r = Math.max(Pl.a, Pl.b) + 1.3; return PHIS(24).map(f => [s * (B.mx ? Pl.X : B.foot.X) + Math.cos(f) * r, (B.mx ? Pl.Z : -1.2) + Math.sin(f) * r * 1.1]); } };
     }
     // Hose oder Rock
     let pantsRes = null, skirtRes = null;
@@ -485,7 +505,7 @@ const TryOn = (() => {
       const cg = collar(B, outer, extraT + 0.6);
       if (cg) push(cg, outer, { map: detailTex(outer.p, 'collar') }, 'collar');
       if (nk.lapel) { // Kragen hinten
-        const ringAt = (y, ex) => PH.map(f => [(B.nk.a + ex) * Math.cos(f), y, -0.4 + (B.nk.b + ex) * Math.sin(f)]);
+        const ringAt = (y, ex) => PH.map(f => [(B.nk.a + ex) * Math.cos(f), y, (B.nkZ || 0) - 0.4 + (B.nk.b + ex) * Math.sin(f)]);
         const g2 = new E3D.Geo(); g2.loft([ringAt(B.yNeck + 3.2, 1.6 + extraT), ringAt(B.yNeck + 0.5, 2.6 + extraT), ringAt(B.yNeck - 1.5, 3.6 + extraT)], { v: [0, 0.5, 1] });
         push(g2, outer, { cut: [0.25, -1, 1.5, 0.11] }, 'collar');
       }

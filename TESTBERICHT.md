@@ -83,6 +83,14 @@ Geändert wurden `js/avatar.js` und `js/tryon.js`:
 
 **Weiterhin sichtbar:** Am Übergang von Rumpf zu Beinen bleibt eine feine Linie (zwei getrennte Flächen).
 
+## Nachtrag 3 vom 1. Dezember 2026 – Netz-Figur mit Kleidung
+
+- **Figur:** Standard ist neu die «Netz-Figur»: ein fertiges Körper-Netz mit Gesicht, Augen, Fingern und Zehen, das nach den Reglern verformt wird. Unter der 3D-Ansicht lässt sich auf «Berechnet» zurückschalten.
+- **Kleidung:** Hosen, Röcke, Oberteile, Kleider, Jacken, Ärmel, Kragen und Schuhe werden um das Netz gebaut (Querschnitte direkt aus dem verformten Netz). Unter Schuhen wird der Fuss des Netzes weggelassen. Passformfarben funktionieren.
+- **Von Hand geprüft (Desktop, Chrome-Engine):** Frau und Mann von vorne, seitlich, hinten und schräg; Pullover + Jeans + Sneaker, Hemd + Chino + Loafer, Kleid + Stiefel, Anzug, Steppjacke + T-Shirt + Faltenrock, Hoodie + Jeans bei kräftiger Figur; «Passform anzeigen» (Taille 79 cm, Jeans Grösse 38: Taille rot, Empfehlung 40). Keine JavaScript-Fehler. Neuaufbau je Ansicht rund 0,1–0,2 s auf dem Testrechner.
+- **Bekannte Schwächen:** Oberteile und Jacken wirken an den Schultern breit und im Rumpf bauchig; unter dem Sakko blitzt an der Schulter stellenweise das Hemd durch; die männliche Figur hat eine eher feminine Hüfte, weil es ein Netz für beide Geschlechter ist; Taillenhöhe und Rückenlänge wirken nicht auf das Netz; lange Haare schneiden am Rücken durch Oberteile; Produktbilder im Katalog entstehen weiterhin mit der berechneten Figur.
+- **Nicht geprüft:** alle 34 Produkte einzeln, Smartphone, die 34 automatisierten Tests, der geführte Präsentationsmodus, Geschwindigkeit auf schwachen Geräten.
+
 ## Nutzertests mit Personen
 
 **Stand: noch nicht durchgeführt.** Ablauf, Aufgaben und Fragebogen stehen in `NUTZERTEST_LEITFADEN.md`. Ergebnisse hier eintragen:

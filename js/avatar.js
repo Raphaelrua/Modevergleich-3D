@@ -255,7 +255,7 @@ const Avatar = (() => {
       const k = kt.sample(t), along = -F.len * 0.2 - m * 0.5 + t * (F.len + m * 1.5);
       const w = F.w / 2 * k.w + m * 0.8, h = (k.h * (o.low || 1)) + m * 0.6 + (o.base || 0) * 0;
       const base = o.base || 0;
-      const c = [X0 + dir[0] * along, base + (h - base) / 2 + base * 0, dir[2] * along];
+      const c = [X0 + dir[0] * along, base + (h - base) / 2 + base * 0, (F.Z || 0) + dir[2] * along];
       const hh = (h - base) / 2;
       rows.push(PHIS(N).map(f => { const cs = Math.cos(f), sn = Math.sin(f); const x = w * Math.sign(cs) * Math.pow(Math.abs(cs), 0.6), y = hh * Math.sign(sn) * Math.pow(Math.abs(sn), sn < 0 ? 0.35 : 0.85); return [c[0] + lat[0] * x, base + hh + y, c[2] + lat[2] * x]; }));
     }
@@ -323,7 +323,7 @@ const Avatar = (() => {
   }
 
   /* ---------- Haare (vereinfachte 3D-Haarschale) ---------- */
-  function hair(B, style) {
+  function hair(B, style, noBrows) {
     const G = new E3D.Geo(), hd = B.head;
     // [vorne, seitlich, hinten] als Vielfache der Kopfhöhe, Volumen in cm
     const P = { kurz: [0.24, 0.42, 0.68, 0.7], mittel: [0.2, 0.92, 1.0, 1.1], lang: [0.17, 1.9, 2.5, 1.1], dutt: [0.2, 0.46, 0.6, 0.75] }[style] || [0.24, 0.42, 0.68, 0.7];
@@ -350,7 +350,7 @@ const Avatar = (() => {
       }));
     }
     G.loft(rows, { capTop: true });
-    for (const sg of [-1, 1]) { // Augenbrauen als feine, leicht geschwungene Bögen
+    if (!noBrows) for (const sg of [-1, 1]) { // Augenbrauen als feine, leicht geschwungene Bögen
       const cols = 12, rowsB = [-1, 0, 1].map(q => Array.from({ length: cols }, (_, j) => {
         const u = j / (cols - 1), f = PI / 2 + sg * (0.17 + u * 0.4);
         const t = 0.447 - 0.014 * Math.sin(u * PI * 0.8) + q * 0.011 * (0.3 + 0.7 * Math.sin(PI * (0.12 + 0.76 * u)));
