@@ -109,6 +109,14 @@ Geändert wurden `js/avatar.js` und `js/tryon.js`:
 - **Bekannte Schwächen:** Brauen sind bei blondem Haar auf heller Haut kaum sichtbar; Augenfarbe ist fest (braun); beim Dutt laufen die Strähnen nach unten statt nach hinten; lange Haare enden an der Schulter stufig; keine Wimpern als einzelne Haare.
 - **Nicht geprüft:** Smartphone, die 34 automatisierten Tests, alle Produkte, sehr dunkler und sehr heller Hautton aus der Nähe.
 
+## Nachtrag 6 vom 6. Dezember 2026 – Wölbung an der Männerbrust
+
+- **Befund:** Die männliche Figur zeigte mit Jacke von der Seite eine Wölbung wie eine Brust oder ein Bauch.
+- **Ursache 1 (Körper):** Das Netz ist weiblich gebaut; beim Mann stand der Rippenbogen weiter vor als die Brust. Jetzt ist der Oberbauch flacher und etwas breiter, die Brust flacher und höher.
+- **Ursache 2 (Kleidung):** Die Mehrweite des Oberteils wurde rundum gleich verteilt und blähte sich vorne auf. Jetzt hängt der Stoff vorne und hinten ab der Brust lotrecht; die Mittelachse bleibt ab der Brust stehen.
+- **Von Hand geprüft (Desktop):** Mann von der Seite ohne Kleidung, mit T-Shirt, mit Jacke über T-Shirt; Frau mit Pullover von der Seite und schräg.
+- **Nicht geprüft:** Kleider (dort gilt die Änderung nicht), die übrigen Oberteile, kräftige Figuren mit grossem Bauchumfang, die berechnete Figur (dort unverändert).
+
 ## Nutzertests mit Personen
 
 **Stand: noch nicht durchgeführt.** Ablauf, Aufgaben und Fragebogen stehen in `NUTZERTEST_LEITFADEN.md`. Ergebnisse hier eintragen:

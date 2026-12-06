@@ -124,8 +124,11 @@ const TryOn = (() => {
     };
     const ys = range(yTop, hemY, Math.max(30, Math.round((yTop - hemY) / 1.6)));
     const polys = ys.map(y => bodyPoly(B, y, layers)), pers = smoothArr(polys.map(perim), B.mx ? 6 : 0), czs = smoothArr(polys.map(q => centroid(q)[1]), B.mx ? 4 : 0);
+    /* Körper-Netz: ab der Brust abwärts bleibt die Mittelachse stehen. Sonst wandert sie mit dem Körperschwerpunkt nach vorne,
+       und der fallende Stoff (gleicher Radius um eine verschobene Achse) wölbt sich vorne wie ein Bauch oder eine Brust. */
+    const iC = B.mx ? ys.findIndex(y => y < B.yChest) : -1, czFix = iC >= 0 ? czs[iC] * 0.6 : 0;
     const rows = ys.map((y, ri) => {
-      const poly = polys[ri], c = y >= B.yCrotch + 2 ? [0, czs[ri] * 0.6] : [0, czs[ri]];
+      const poly = polys[ri], c = iC >= 0 && ri >= iC ? [0, czFix] : y >= B.yCrotch + 2 ? [0, czs[ri] * 0.6] : [0, czs[ri]];
       let G = Gat(y);
       const puff = p.type === 'puffer' ? (fz => 1 + 0.03 * Math.abs(Math.sin(PI * (yTop - y) / 7.5))) : null;
       // Mehrweite gleichmässig um die Körperform verteilen: das Oberteil folgt Brust, Bauch und Gesäss, statt als Ellipse abzustehen
@@ -134,13 +137,24 @@ const TryOn = (() => {
       if (['Oversize', 'Relaxed'].includes(p.cut) && y <= B.yShoulder - 1.5 && y >= B.yArm - 3) { // überschnittene Schulter
         PH.forEach((ff, k) => { const lat = Math.abs(Math.cos(ff)); if (lat > 0.9) r[k] = Math.max(r[k], shA * lat); });
       }
-      return { y, c, r };
+      return { y, c, r, rb: r.map(v => v - ease) };
     });
     if (B.mx) drape(rows, rows.findIndex(r => r.y < B.yArm - 0.5), 1.0); // unter der Achsel läuft die Schulterweite schräg aus statt als Stufe
     fill(B, rows);
     const chestIdx = rows.findIndex(r => r.y < B.yChest);
     const loose = ['Relaxed', 'Oversize'].includes(p.cut) || outer || p.type === 'blouse' || p.type === 'shirt' || (dress && f.skirt === 'flare');
     drape(rows, chestIdx, dress ? (f.skirt === 'flare' ? 0.15 : 1.2) : loose ? 0.25 : 0.9);
+    /* Körper-Netz: Stoff hängt vorne und hinten von Brust und Schulterblatt lotrecht herab. Die Mehrweite an Taille und Bauch
+       geht in die Seiten, statt sich vorne wie ein Bauch (oder eine Brust) zu wölben. Nur wo der Körper selbst weiter vorsteht, gilt der Körper. */
+    if (B.mx && !dress && chestIdx > 0) {
+      let zF = -1e9, zB = 1e9;
+      rows.forEach(r => { if (r.y <= B.yArm && r.y >= B.yChest - 3) PH.forEach((ff, k) => { const z = r.c[1] + Math.sin(ff) * r.r[k]; if (z > zF) zF = z; if (z < zB) zB = z; }); });
+      const keep = loose ? 0.3 : 0.2;
+      rows.forEach(r => { if (r.y >= B.yChest - 3) return; PH.forEach((ff, k) => { const sn = Math.sin(ff); if (Math.abs(sn) < 0.05) return;
+        const z = r.c[1] + sn * r.r[k], lim = sn > 0 ? zF : zB, over = sn > 0 ? z - lim : lim - z; if (over <= 0) return;
+        const zT = sn > 0 ? lim + over * keep : lim - over * keep; r.r[k] = Math.max(r.rb[k], (zT - r.c[1]) / sn); }); });
+      smoothRows(rows, 1);
+    }
     if (f.skirt === 'pleat') rows.forEach(r => { if (r.y < B.ySeat) r.r = r.r.map((v, k) => v * (1 + 0.02 * Math.abs(Math.sin(PH[k] * 18)))); });
     const geo = new E3D.Geo();
     geo.loft(rows.map(ringPts), { v: rows.map(r => (yTop - r.y) / (yTop - hemY)), zone: (ri, ci) => zoneOf(rows[ri].y, ri, rows.length, 'body', hemY) });
@@ -226,6 +240,17 @@ const TryOn = (() => {
     fill(B, rows);
     drape(rows, rows.findIndex(r => r.y < B.ySeat), 0.08);
     if (B.mx) { const i0 = rows.findIndex(r => r.y < B.ySeat - 4); if (i0 > 0) for (let n = 0; n < 5; n++) { const q = rows.map(r => r.r.slice()); for (let i = i0; i < rows.length - 1; i++) for (let k = 0; k < N; k++) rows[i].r[k] = (q[i - 1][k] + 2 * q[i][k] + q[i + 1][k]) / 4; } } // frei fallender Rockteil: glatt
+    /* Körper-Netz: Stoff hängt vorne und hinten von Brust und Schulterblatt lotrecht herab. Die Mehrweite an Taille und Bauch
+       geht in die Seiten, statt sich vorne wie ein Bauch (oder eine Brust) zu wölben. Nur wo der Körper selbst weiter vorsteht, gilt der Körper. */
+    if (B.mx && !dress && chestIdx > 0) {
+      let zF = -1e9, zB = 1e9;
+      rows.forEach(r => { if (r.y <= B.yArm && r.y >= B.yChest - 3) PH.forEach((ff, k) => { const z = r.c[1] + Math.sin(ff) * r.r[k]; if (z > zF) zF = z; if (z < zB) zB = z; }); });
+      const keep = loose ? 0.3 : 0.2;
+      rows.forEach(r => { if (r.y >= B.yChest - 3) return; PH.forEach((ff, k) => { const sn = Math.sin(ff); if (Math.abs(sn) < 0.05) return;
+        const z = r.c[1] + sn * r.r[k], lim = sn > 0 ? zF : zB, over = sn > 0 ? z - lim : lim - z; if (over <= 0) return;
+        const zT = sn > 0 ? lim + over * keep : lim - over * keep; r.r[k] = Math.max(r.rb[k], (zT - r.c[1]) / sn); }); });
+      smoothRows(rows, 1);
+    }
     if (f.skirt === 'pleat') rows.forEach(r => { if (r.y < B.yHip) r.r = r.r.map((v, k) => v * (1 + 0.028 * Math.abs(Math.sin(PH[k] * 20)) * clamp((B.yHip - r.y) / 10, 0, 1))); });
     const geo = new E3D.Geo();
     geo.loft(rows.map(ringPts), { v: rows.map(r => (wbY - r.y) / (wbY - hemY)), zone: ri => zoneOf(rows[ri].y, ri, rows.length, 'skirt', hemY) });

@@ -134,7 +134,10 @@ const AvatarMesh = (() => {
       const f = TR.sample(y); let X = x * 100 * f.fx, Y = yMap(y), Z = (z - Z0) * 100 * f.fz + 1.6 * sstep((y - 1.47) / 0.07); // Kopf leicht nach vorne: passt unter die Haarschale
       if (y > 1.20 && y < 1.36 && z > -0.02) { // Brust
         const g = Math.exp(-(((y - 1.262) / 0.055) ** 2)) * Math.exp(-(((Math.abs(x) - 0.080) / 0.058) ** 2)) * sstep((z + 0.02) / 0.05);
-        if (F) { Z += br * 0.95 * g; Y -= br * 0.15 * g; } else { Z -= 2.6 * g; Y += 0.8 * g; } // das Netz hat eine leichte Brust: beim Mann zu einer flachen Brust formen
+        if (F) { Z += br * 0.95 * g; Y -= br * 0.15 * g; } else { Z -= 1.4 * g; Y += 1.6 * g; } // das Netz hat eine leichte Brust: beim Mann flacher und höher (Brustmuskel)
+      }
+      if (!F) { // Mann: Rippenbogen und Oberbauch stehen nicht vor die Brust; die Weite geht in die Breite statt in die Tiefe
+        const w = Math.exp(-(((y - 1.175) / 0.085) ** 2)); if (z > Z0) Z *= 1 - 0.2 * w; X *= 1 + 0.07 * w;
       }
       return [X, Y, Z];
     };
