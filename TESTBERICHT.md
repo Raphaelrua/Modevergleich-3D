@@ -99,6 +99,16 @@ Geändert wurden `js/avatar.js` und `js/tryon.js`:
 - **Bekannte Schwächen:** Die Haare sind weiterhin Flächen mit gezeichneten Strähnen, keine einzelnen Haare; aus der Nähe wirken Spitzen und Glanzband stufig; bei Kurzhaar bleibt die Seite über dem Ohr wie rasiert; die Augen der Netz-Figur wirken dunkel.
 - **Nicht geprüft:** Haare zusammen mit jedem Kleidungsstück, die berechnete Figur mit den neuen Haaren aus der Nähe, Smartphone.
 
+## Nachtrag 5 vom 6. Dezember 2026 – Gesicht, Haare, Auswahl Damen/Herren
+
+- **Auswahl Damen/Herren (Kopfzeile):** schaltet jetzt auch die Figur um (weiblich/männlich, mit Startmassen). Dabei werden Outfit und eigene Masse zurückgesetzt. Eine gemerkte Auswahl gilt auch nach dem Neuladen für die Demo-Figur.
+- **Augen (Netz-Figur):** Lederhaut, Iris mit Fasern und dunklem Rand, Pupille und Glanzpunkt statt dunkler Flecken; Augapfel füllt die Lidöffnung besser aus.
+- **Gesicht (Netz-Figur):** Augenbrauen in Haarfarbe (männlich kräftiger und gerader), Wimpernlinie, Lidfalte, Lippenfarbe, leichtes Wangenrot. Alles gezeichnet, keine eigene Geometrie.
+- **Haare:** ungleich breite, spitz auslaufende Strähnen statt Treppenkante; Glanz folgt der Kopfform statt einzelnen Dreiecken. Kurzhaar mit Schläfe, Koteletten, freiem Ohr und Nacken; Dutt straff nach hinten.
+- **Von Hand geprüft (Desktop):** Gesicht weiblich und männlich von vorne und schräg, zwei Hauttöne, drei Haarfarben; alle vier Frisuren; Umschalten Damen/Herren auf der Startseite; Anprobe mit Pullover; berechnete Figur weiterhin lauffähig.
+- **Bekannte Schwächen:** Brauen sind bei blondem Haar auf heller Haut kaum sichtbar; Augenfarbe ist fest (braun); beim Dutt laufen die Strähnen nach unten statt nach hinten; lange Haare enden an der Schulter stufig; keine Wimpern als einzelne Haare.
+- **Nicht geprüft:** Smartphone, die 34 automatisierten Tests, alle Produkte, sehr dunkler und sehr heller Hautton aus der Nähe.
+
 ## Nutzertests mit Personen
 
 **Stand: noch nicht durchgeführt.** Ablauf, Aufgaben und Fragebogen stehen in `NUTZERTEST_LEITFADEN.md`. Ergebnisse hier eintragen:

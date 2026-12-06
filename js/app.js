@@ -34,6 +34,7 @@ Stage3D.setModel(S.model);
     const b = store.get(K_BODY, null);
     if (b && b.av) { S.av = { ...demoAvatar(b.av.sex), ...b.av, m: { ...defaultMeasures(b.av.sex), ...b.av.m } }; Object.assign(S, { mode: b.mode || 'simple', outfit: b.outfit || {}, sel: b.sel || {}, entered: b.entered || [], source: b.source || 'manual', savedAt: b.savedAt || null }); }
   }
+  if (S.source === 'demo' && S.av.sex !== S.fashion) S.av = demoAvatar(S.fashion); // gemerkte Auswahl Damen/Herren bestimmt die Demo-Figur
 })();
 function savePrefs() { store.set(K_PREFS, { fashion: S.fashion, favs: S.favs, outfits: S.outfits, persist: S.persist, visited: S.visited }); }
 function saveBody(force) { if (!S.persist && !force) return false; S.savedAt = new Date().toISOString(); return store.set(K_BODY, { av: S.av, mode: S.mode, outfit: S.outfit, sel: S.sel, entered: S.entered, source: S.source, savedAt: S.savedAt }); }
@@ -667,7 +668,9 @@ function rerender(keepScroll) {
 /* ---------- Ereignisse ---------- */
 const curProduct = () => { const { r, arg } = parse(); return r === 'anprobe' ? (P_BY_ID[arg] || P_BY_ID[S.outfit.bottom] || P_BY_ID['SJ-001']) : P_BY_ID[arg]; };
 const ACT = {
-  fashion: b => { S.fashion = b.dataset.g; F.g.clear(); F.cats.clear(); savePrefs(); rerender(true); },
+  fashion: b => { const g = b.dataset.g, sw = S.av.sex !== g; S.fashion = g; F.g.clear(); F.cats.clear();
+    if (sw) { S.av = { ...demoAvatar(g), skin: S.av.skin }; S.outfit = {}; S.sel = {}; S.entered = []; S.source = 'demo'; autosave(); } // Damen/Herren schaltet auch die Figur um
+    savePrefs(); rerender(true); if (sw) toast((g === 'D' ? 'Weibliche' : 'Männliche') + ' Figur mit Startmassen geladen'); },
   menu: b => { const n = $('#nav'); n.classList.toggle('open'); b.setAttribute('aria-expanded', n.classList.contains('open')); },
   demo: (b, e) => { if (e) e.preventDefault(); const n = $('#nav'); if (n) n.classList.remove('open'); startDemo(); },
   fav: b => { const id = b.dataset.id, i = S.favs.indexOf(id); if (i >= 0) S.favs.splice(i, 1); else S.favs.push(id); savePrefs();

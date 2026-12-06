@@ -94,15 +94,21 @@ const AvatarMesh = (() => {
     const c = [[0, 0, 0, 0], [0, 0, 0, 0]];
     for (let i = 0; i < n; i++) { const e = c[P[i * 3] < 0 ? 0 : 1]; e[0] += P[i * 3]; e[1] += P[i * 3 + 1]; e[2] += P[i * 3 + 2]; e[3]++; }
     c.forEach(e => { if (e[3]) { e[0] /= e[3]; e[1] /= e[3]; e[2] /= e[3]; } });
-    for (let i = 0; i < n; i++) { const e = c[P[i * 3] < 0 ? 0 : 1]; for (let k = 0; k < 3; k++) P[i * 3 + k] = e[k] + (P[i * 3 + k] - e[k]) * 0.8; P[i * 3 + 2] += 0.0012; }
+    for (let i = 0; i < n; i++) { const e = c[P[i * 3] < 0 ? 0 : 1]; for (let k = 0; k < 3; k++) P[i * 3 + k] = e[k] + (P[i * 3 + k] - e[k]) * 0.92; P[i * 3 + 2] += 0.0012; }
+    const UV = new Float32Array(n * 2); // Blickrichtung je Punkt: daraus zeichnet der Shader Iris, Pupille und Glanzpunkt
+    for (let i = 0; i < n; i++) { const e = c[P[i * 3] < 0 ? 0 : 1], dx = P[i * 3] - e[0], dy = P[i * 3 + 1] - e[1], dz = P[i * 3 + 2] - 0.0012 - e[2], d = Math.hypot(dx, dy, dz) || 1; UV[i * 2] = dx / d; UV[i * 2 + 1] = dy / d; }
     const idx = [[], [], []];
     for (let t = 0; t < I.length; t += 3) {
       let mx = 0, my = 0, mz = 0; for (let k = 0; k < 3; k++) { mx += P[I[t + k] * 3] / 3; my += P[I[t + k] * 3 + 1] / 3; mz += P[I[t + k] * 3 + 2] / 3; }
       const e = c[mx < 0 ? 0 : 1], dx = mx - e[0], dy = my - e[1], dz = mz - e[2], fwd = dz / (Math.hypot(dx, dy, dz) || 1);
       idx[fwd > 0.93 ? 2 : fwd > 0.62 ? 1 : 0].push(I[t], I[t + 1], I[t + 2]);
     }
-    return { P, idx, n };
+    return { P, idx, n, UV, all: new Uint16Array(I), yc: c[1][1] };
   })();
+
+  /* Gesichtskoordinaten (cm ab Augenmitte, im unverformten Netz): danach zeichnet der Shader Brauen, Wimpern und Lippen */
+  const FACE_UV = new Float32Array(NV * 2);
+  for (let i = 0; i < NV; i++) { FACE_UV[i * 2] = P0[i * 3] * 100; FACE_UV[i * 2 + 1] = (P0[i * 3 + 1] - EYE.yc) * 100; }
 
   function geometry(B, opts = {}) {
     const m = B.m, F = B.F, H = B.H, kV = H / 175, L = B.L;
@@ -171,11 +177,11 @@ const AvatarMesh = (() => {
     G.pos = P; G.nrm = normalsOf(P); G.idx = opts.noFeet ? I_NOFEET : I0; G.n = NV;
     const uv = new Float32Array(NV * 2), zone = new Float32Array(NV);
     for (let i = 0; i < NV; i++) { uv[i * 2] = P[i * 3] * 0.9 + P[i * 3 + 2] * 0.5; uv[i * 2 + 1] = P[i * 3 + 1]; }
-    G.uv = uv; G.uvc = uv; G.zone = zone;
+    G.uv = FACE_UV; G.uvc = uv; G.zone = zone;
     /* Augen folgen dem Kopf */
     const EP = new Float32Array(EYE.n * 3);
     for (let i = 0; i < EYE.n; i++) { const q = torsoT(EYE.P[i * 3], EYE.P[i * 3 + 1], EYE.P[i * 3 + 2]); EP[i * 3] = q[0]; EP[i * 3 + 1] = q[1]; EP[i * 3 + 2] = q[2]; }
-    const eyes = EYE.idx.map(ix => { const g = new E3D.Geo(); g.pos = EP; g.idx = ix; g.n = EYE.n; g.uv = new Float32Array(EYE.n * 2); g.uvc = g.uv; g.zone = new Float32Array(EYE.n); g.normals(); return g; });
+    const eyes = [EYE.all].map(ix => { const g = new E3D.Geo(); g.pos = EP; g.idx = ix; g.n = EYE.n; g.uv = EYE.UV; g.uvc = g.uv; g.zone = new Float32Array(EYE.n); g.normals(); return g; });
     const lift = new Float32Array(NV * 3); for (let i = 0; i < NV * 3; i++) lift[i] = P[i] + G.nrm[i] * 0.4;
     const shell = ix => { const g = new E3D.Geo(); g.pos = lift; g.nrm = G.nrm; g.idx = ix; g.n = NV; g.uv = uv; g.uvc = uv; g.zone = zone; return g; };
     const under = [shell(UNDER.slip)]; if (F) under.push(shell(UNDER.top));
@@ -223,10 +229,7 @@ const AvatarMesh = (() => {
     { const f = LG.sample(0.02).f, zA = (LEG.z(0.10) - Z0) * 100 * kV; BX.foot = { len: m.footLength, w: m.footWidth, X: xAnkle + (FOOT.xc - LEG.x(0.10)) * 100 * f, Z: zA + (FOOT.zmin - LEG.z(0.10)) * 100 * f + 0.2 * m.footLength }; }
     return { body: G, eyes, under, BX };
   }
-  const EYE_MATS = [
-    { color: E3D.hex2lin('#EDE8E3'), rough: 0.25, spec: 0.6, sheen: 0, pat: 'none', inner: 1 },
-    { color: E3D.hex2lin('#4A3222'), rough: 0.2, spec: 0.7, sheen: 0, pat: 'none', inner: 1 },
-    { color: E3D.hex2lin('#0A0808'), rough: 0.15, spec: 0.8, sheen: 0, pat: 'none', inner: 1 }];
+  const EYE_MATS = [{ color: E3D.hex2lin('#4E3422'), rough: 0.2, spec: 0.5, sheen: 0, pat: 'eye', inner: 1 }];
 
   const UNDER_MAT = { color: E3D.hex2lin('#D9D2C6'), rough: 0.85, spec: 0.12, sheen: 0.35, pat: 'cotton', patS: 1, inner: 0.55 };
   return { ready: true, geometry, EYE_MATS, UNDER_MAT, verts: NV };

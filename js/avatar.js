@@ -326,9 +326,13 @@ const Avatar = (() => {
   function hair(B, style, noBrows, margin = 1.3) {
     const G = new E3D.Geo(), hd = B.head;
     // [vorne, seitlich, hinten] als Vielfache der Kopfhöhe, Volumen in cm
-    const P = { kurz: [0.27, 0.6, 0.9, 0.7], mittel: [0.2, 0.92, 1.0, 1.1], lang: [0.17, 1.9, 2.5, 1.1], dutt: [0.22, 0.62, 0.9, 0.75] }[style] || [0.27, 0.6, 0.9, 0.7];
+    const P = { kurz: [0.215, 0.6, 0.84, 0.7], mittel: [0.2, 0.92, 1.0, 1.1], lang: [0.17, 1.9, 2.5, 1.1], dutt: [0.22, 0.62, 0.9, 0.75] }[style] || [0.27, 0.6, 0.9, 0.7];
     const [kf, ks, kb, vol] = P;
-    const kOf = f => { const fr = Math.sin(f); return fr >= 0 ? lerp(ks, kf, Math.pow(fr, 0.6)) : lerp(ks, kb, -fr); };
+    /* Kurze und hochgesteckte Frisuren: Haaransatz mit Schläfe, Koteletten vor dem Ohr, frei über dem Ohr, Nacken (Winkel ab Gesichtsmitte) */
+    const line = (style === 'kurz' || style === 'dutt') && track((style === 'kurz'
+      ? [[0, kf], [0.45, kf + 0.01], [0.75, kf + 0.06], [0.95, 0.38], [1.15, 0.5], [1.35, 0.5], [1.5, 0.44], [1.9, 0.44], [2.15, 0.62], [2.5, kb - 0.08], [PI, kb]]
+      : [[0, kf], [0.6, kf + 0.03], [1.0, 0.36], [1.3, 0.43], [1.9, 0.44], [2.2, 0.62], [2.6, kb - 0.06], [PI, kb]]).map(([t, k]) => ({ t, k }))); // Dutt: straff nach hinten, ohne Koteletten
+    const kOf = f => { if (line) return line.sample(Math.abs(angd(f, PI / 2))).k; const fr = Math.sin(f); return fr >= 0 ? lerp(ks, kf, Math.pow(fr, 0.6)) : lerp(ks, kb, -fr); };
     const e = 2 / 2.15, wide = headP(hd, 0.46, 0);
     const radAt = (Pp, f) => { const c = Math.cos(f), s = Math.sin(f); return [Pp.a * Math.sign(c) * Math.pow(Math.abs(c), e), Pp.b * Math.sign(s) * Math.pow(Math.abs(s), e)]; };
     const part = style !== 'kurz'; // Mittelscheitel bei längeren Frisuren

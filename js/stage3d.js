@@ -73,7 +73,7 @@ const Stage3D = (() => {
     const has = k => its.some(i => i.kind === k);
     if (useMesh) { // Körper-Netz statt berechneter Figur; die Kleidung wird um das Netz gebaut
       const g = AvatarMesh.geometry(B, { noFeet: has('shoes') }); bv = g.body.n; BX = g.BX;
-      meshes.push({ mesh: R.mesh(g.body), mat: { ...skin, pat: 'none' }, pickId: 1 });
+      meshes.push({ mesh: R.mesh(g.body), mat: { ...skin, pat: 'face', color2: E3D.hex2lin(st.look.hairColor), faceK: st.sex === 'D' ? 0 : 1 }, pickId: 1 });
       g.eyes.forEach((e, i) => meshes.push({ mesh: R.mesh(e), mat: AvatarMesh.EYE_MATS[i], pickId: 1 }));
       if (!(has('bottom') || has('dress') || has('suitpants'))) meshes.push({ mesh: R.mesh(g.under[0]), mat: AvatarMesh.UNDER_MAT, pickId: 3 });
       if (g.under[1] && !(has('top') || has('dress') || has('outer'))) meshes.push({ mesh: R.mesh(g.under[1]), mat: AvatarMesh.UNDER_MAT, pickId: 3 });
@@ -89,6 +89,7 @@ const Stage3D = (() => {
     stats = { meshes: meshes.length, items: its.map(i => ({ pid: i.pid, kind: i.kind, col: i.col, size: i.g.size })), bodyVerts: bv, fit: cfg.fit, belly: B.torso.sample(B.yBelly), height: B.H };
   }
   function camState() {
+    if (cfg.camFn) return cfg.camFn(H, cam);
     const aspect = canvas.width / Math.max(1, canvas.height), fov = 0.62;
     const needH = H * 0.64, needW = 52 / Math.max(0.3, aspect);
     const d = Math.max(needH, needW) / Math.tan(fov / 2) / cam.zoom;

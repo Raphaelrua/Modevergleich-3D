@@ -106,9 +106,11 @@ const E3D = (() => {
   uniform highp sampler2DShadow uShadow;
   uniform float uFit; uniform vec3 uZC[16]; uniform float uSel; uniform float uTime; uniform float uInner;
   uniform vec3 uLk; uniform vec3 uLf; uniform vec3 uLr;
+  uniform vec3 uCol2; uniform float uFaceK;
   float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
   float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
+  float sst(float a,float b,float x){ float t=clamp((x-a)/(b-a),0.0,1.0); return t*t*(3.0-2.0*t); } // wie smoothstep, auch mit fallender Flanke
   float pat(vec2 c){
     c*=uPatS;
     if(uPat==1){ // Denim: Köper diagonal + Garnungleichmässigkeit
@@ -137,8 +139,11 @@ const E3D = (() => {
     if(uCutOn>0.5){ float hw=uCut.w*(1.0-vUv.y/uCut.z); float du=abs(vUv.x-uCut.x); if(vUv.y<uCut.z && vUv.y>uCut.y && du<hw) discard; }
     // Haar: Strähnen (ca. 4 mm) und Büschel (ca. 2 cm); die Spitzen laufen unregelmässig aus statt als glatte Kante
     float hsid=0.0, hclump=0.0; vec3 Th=vec3(0.0,-1.0,0.0);
-    if(uPat==14){ float lay=floor(vZone+0.5); hsid=floor(vUvc.x*2.6)+lay*37.0; hclump=floor(vUvc.x*0.55)+lay*11.0;
-      if(lay<2.5){ float tip=1.0-(0.05+0.11*lay)*(0.35+0.65*hash(vec2(hclump,3.0)))-0.05*hash(vec2(hsid,7.0)); if(vUv.y>tip) discard; } }
+    if(uPat==14){ float lay=floor(vZone+0.5); float xs=vUvc.x*2.6+0.9*noise(vec2(vUvc.x*0.9,5.0+lay)); // ungleich breite Strähnen
+      hsid=floor(xs)+lay*37.0; hclump=floor(vUvc.x*0.55)+lay*11.0;
+      if(lay<2.5){ float fx=abs(fract(xs)-0.5)*2.0, f2=abs(fract(xs*2.9+0.3)-0.5)*2.0; // jede Strähne läuft spitz aus
+        float len=(0.03+0.09*lay)*(0.3+0.7*noise(vec2(vUvc.x*0.55,3.0+lay)))+0.05*hash(vec2(hsid,7.0));
+        float tip=1.0-len*(0.2+0.8*fx)-0.02*f2; if(vUv.y>tip) discard; } }
     vec3 N=normalize(vNrm);
     bool back=!gl_FrontFacing; if(back) N=-N;
     // Struktur + Bump
@@ -148,7 +153,7 @@ const E3D = (() => {
       float e=0.035; float hx=pat(vUvc+vec2(e,0.0)), hy=pat(vUvc+vec2(0.0,e));
       vec3 dpx=dFdx(vPos), dpy=dFdy(vPos); vec2 dtx=dFdx(vUvc), dty=dFdy(vUvc);
       vec3 Tr=dpx*dty.y-dpy*dtx.y;
-      if(uPat==14){ vec3 Tv=dpy*dtx.x-dpx*dty.x; if(dot(Tv,Tv)>1e-12) Th=normalize(Tv); } // Faserrichtung
+      if(uPat==14){ vec3 Tv=vec3(0.0,-1.0,0.0)+N*N.y+vec3(N.x,0.0,N.z)*0.15; if(dot(Tv,Tv)>1e-8) Th=normalize(Tv); } // Faserrichtung: am Kopf entlang nach unten (glatt, nicht je Dreieck)
       if(dot(Tr,Tr)>1e-12){ vec3 T=normalize(Tr-N*dot(N,Tr)); vec3 B=cross(N,T);
         hx=mix(0.5,hx,aa); hy=mix(0.5,hy,aa); vec3 Np=N-uBump*((hx-h)/e*T+(hy-h)/e*B)*0.02; if(dot(Np,Np)>1e-8) N=normalize(Np); }
       if(uPat==1) alb=mix(alb,alb*1.45+0.03,h*0.35);
@@ -156,6 +161,36 @@ const E3D = (() => {
       else if(uPat==15) alb*=0.96+0.08*h;
       else alb*=0.9+0.2*h;
     }
+    if(uPat==16){ // Gesicht auf dem Körper-Netz: Brauen, Wimpernlinie, Lippen (vUv = cm ab Augenmitte)
+      float fr=sst(0.05,0.4,vNrm.z); vec2 fc=vec2(abs(vUv.x),vUv.y); float thK=mix(0.82,1.02,uFaceK);
+      float bu=(fc.x-1.15)/5.0; float yb=mix(1.62,1.45,uFaceK)+mix(0.95,0.7,uFaceK)*pow(max(bu,0.0),0.8)-1.0*pow(max(bu,0.0),2.6);
+      float bt=mix(0.56,0.12,pow(clamp(bu,0.0,1.0),1.2))*thK*(0.8+0.4*noise(vec2(fc.x*13.0,1.0)));
+      float bm=sst(bt,bt*0.6,abs(fc.y-yb))*sst(-0.05,0.2,bu)*sst(1.0,0.85,bu);
+      bm*=0.72+0.28*noise(vec2(fc.x*30.0-fc.y*26.0,fc.y*7.0));
+      alb=mix(alb,uCol2*0.5,bm*0.92*fr);
+      float dx=fc.x-3.23, s=(dx-0.2)/1.3, yl=0.5-0.55*s*s; float inX=sst(-1.2,-0.9,dx)*sst(1.5,1.3,dx);
+      float lash=sst(-0.1,-0.02,fc.y-yl)*sst(0.3,0.12,fc.y-yl)*inX*(0.55+0.45*sst(-0.6,1.0,dx));
+      float crease=sst(0.75,0.25,fc.y-yl)*sst(-0.05,0.1,fc.y-yl)*inX;
+      float lowl=sst(0.07,0.02,abs(fc.y+0.47-0.3*s*s))*inX*0.3;
+      alb=mix(alb,alb*vec3(0.78,0.7,0.68),crease*0.45*fr);
+      alb=mix(alb,vec3(0.035,0.025,0.02),max(lash*0.9,lowl)*fr);
+      float lx=fc.x/2.5, cy=-7.12-0.12*lx*lx; // Lippen
+      float yu=mix(-5.95+0.16*exp(-pow((fc.x-0.48)/0.4,2.0))-0.1*exp(-pow(fc.x/0.25,2.0)),cy,pow(clamp(lx,0.0,1.0),1.7));
+      float ylo=mix(-8.2,cy,pow(clamp(lx,0.0,1.0),2.2));
+      float lm=sst(yu+0.1,yu-0.08,fc.y)*sst(ylo-0.1,ylo+0.08,fc.y)*sst(1.02,0.9,lx);
+      vec3 lipc=mix(alb*vec3(0.86,0.6,0.58),vec3(0.6,0.2,0.22),0.36);
+      alb=mix(alb,lipc,lm*mix(0.8,0.42,uFaceK)*fr);
+      alb=mix(alb,alb*0.55,sst(0.09,0.02,abs(fc.y-cy))*sst(1.0,0.8,lx)*0.6*fr);
+      alb=mix(alb,alb*vec3(1.04,0.9,0.88),0.5*fr*exp(-pow((fc.x-4.6)/1.9,2.0)-pow((fc.y+3.6)/1.5,2.0))); }
+    float eyeHi=0.0;
+    if(uPat==17){ // Auge: Lederhaut, Iris mit Fasern und dunklem Rand, Pupille, Glanzpunkt (vUv = Blickrichtung)
+      float r=length(vUv); vec2 dn=vUv/max(r,1e-4); float ir=r/0.43;
+      vec3 scl=vec3(0.9,0.88,0.86)*(1.0-0.3*sst(0.45,1.0,r)); scl=mix(scl,vec3(0.8,0.55,0.52),0.2*sst(0.6,1.0,r));
+      vec3 iris=uColor*(0.6+0.8*(noise(dn*6.0)*0.6+noise(dn*17.0)*0.4))*(0.6+0.7*sst(0.3,0.85,ir));
+      iris=mix(iris,iris*vec3(1.3,1.15,0.9),0.35*sst(0.75,0.4,ir)); iris*=1.0-0.8*sst(0.8,1.0,ir);
+      alb=mix(iris,scl,sst(0.41,0.45,r)); alb=mix(vec3(0.004),alb,sst(0.13,0.165,r));
+      alb*=1.0-0.4*sst(0.05,0.4,vUv.y);
+      eyeHi=sst(0.06,0.03,length(vUv-vec2(-0.11,0.1))); }
     if(uHasMap>0.5){ vec4 m=texture(uMap,vUv); alb=mix(alb,pow(m.rgb,vec3(2.2)),m.a); }
     if(uFit>0.5){ int z=int(vZone+0.5);
       if(z>0){ vec3 zc=uZC[z]; float st=0.5+0.5*sin((vUvc.x+vUvc.y)*1.3); alb=mix(alb,zc*0.9,0.86+0.06*st);
@@ -164,23 +199,24 @@ const E3D = (() => {
     if(back) alb*=uInner;
     vec3 V=normalize(uCam-vPos);
     float ro=uRough; vec3 col=vec3(0.0);
-    float sh=shadow(vL);
+    float sh=uPat==17?1.0:shadow(vL);
     vec3 Ls[3]; Ls[0]=uLk; Ls[1]=uLf; Ls[2]=uLr; vec3 Lc[3]; Lc[0]=vec3(2.05,1.95,1.8)*sh; Lc[1]=vec3(0.45,0.5,0.6); Lc[2]=vec3(0.9,0.86,0.82);
     for(int i=0;i<3;i++){ vec3 L=normalize(Ls[i]); float nl=dot(N,L);
-      float d= uSkin>0.5 ? max((nl+0.45)/1.45,0.0) : max(nl,0.0);
+      float d= uSkin>0.5 ? max((nl+0.45)/1.45,0.0) : uPat==17 ? max((nl+0.8)/1.8,0.0) : max(nl,0.0);
       vec3 H=normalize(L+V); float sp=ggx(N,H,max(ro,0.08))*uSpec*0.25*max(nl,0.0);
       vec3 dif=alb*d; if(uSkin>0.5) dif+=alb*vec3(0.22,0.05,0.02)*max(0.0,1.0-abs(nl))*0.6;
       vec3 spc=vec3(sp);
       if(uPat==14){ // Haarglanz: zwei Bänder quer zur Faser (hell und in Haarfarbe), je Strähne leicht versetzt
-        float sh2=(noise(vec2(vUvc.x*0.3,2.0))-0.5)*0.22+(hash(vec2(hsid,5.0))-0.5)*0.05; vec3 T1=normalize(Th+N*(sh2-0.10)), T2=normalize(Th+N*(sh2+0.24));
+        float sh2=(noise(vec2(vUvc.x*0.3,2.0))-0.5)*0.2+(noise(vec2(vUvc.x*2.6,5.0))-0.5)*0.06; vec3 T1=normalize(Th+N*(sh2-0.10)), T2=normalize(Th+N*(sh2+0.24));
         float a1=dot(T1,H), a2=dot(T2,H), w=smoothstep(-0.25,0.35,nl);
-        spc=(vec3(0.2)*pow(max(1.0-a1*a1,0.0),80.0)+alb*1.0*pow(max(1.0-a2*a2,0.0),12.0))*w*uSpec;
+        spc=(vec3(0.13)*pow(max(1.0-a1*a1,0.0),60.0)+alb*0.7*pow(max(1.0-a2*a2,0.0),14.0))*w*uSpec;
         dif=alb*max((nl+0.3)/1.3,0.0); }
       col+=(dif+spc)*Lc[i]; }
     float fres=pow(1.0-max(dot(N,V),0.0),4.0);
     col+=alb*uSheen*fres*1.2;
     vec3 sky=vec3(0.95,0.93,0.9), gnd=vec3(0.55,0.5,0.45);
     col+=alb*mix(gnd,sky,N.y*0.5+0.5)*0.36;
+    col+=vec3(3.0)*eyeHi;
     col=aces(col*0.9); col=pow(col,vec3(1.0/2.2));
     outC=vec4(col,1.0);
   }`;
@@ -201,7 +237,7 @@ const E3D = (() => {
   precision highp float; in float vZone; out vec4 o; uniform float uId; void main(){ o=vec4(uId/255.0, floor(vZone+0.5)/255.0, 0.0, 1.0); }`;
 
   const PATP = { 1: 0.18, 2: 0.6, 3: 0.45, 4: 0.3, 5: 0.12, 7: 0.1, 8: 0.21, 11: 0.2, 12: 0.31, 13: 0.38, 14: 0.15, 15: 0.25 };
-  const PATS = { none: 0, denim: 1, knit: 2, rib: 3, wool: 4, linen: 5, satin: 0, cotton: 7, canvas: 8, twill: 8, suiting: 8, nylon: 0, leather: 0, suede: 11, oxford: 12, pique: 13, hair: 14, skin: 15 };
+  const PATS = { none: 0, denim: 1, knit: 2, rib: 3, wool: 4, linen: 5, satin: 0, cotton: 7, canvas: 8, twill: 8, suiting: 8, nylon: 0, leather: 0, suede: 11, oxford: 12, pique: 13, hair: 14, skin: 15, face: 16, eye: 17 };
 
   /* ---------- Renderer ---------- */
   function create(canvas, opt = {}) {
@@ -303,7 +339,7 @@ const E3D = (() => {
         const m = it.mat;
         gl.uniform3fv(U.uColor, m.color); gl.uniform1f(U.uRough, m.rough ?? 0.7); gl.uniform1f(U.uSpec, m.spec ?? 0.3); gl.uniform1f(U.uSheen, m.sheen ?? 0.2);
         gl.uniform1f(U.uSkin, m.skin ? 1 : 0); gl.uniform1i(U.uPat, PATS[m.pat] || 0); gl.uniform1f(U.uPatP, PATP[PATS[m.pat]] || 0.3); gl.uniform1f(U.uPatS, m.patS || 1); gl.uniform1f(U.uBump, m.bump ?? 1);
-        gl.uniform1f(U.uInner, m.inner ?? 0.45);
+        gl.uniform1f(U.uInner, m.inner ?? 0.45); gl.uniform3fv(U.uCol2, m.color2 || [0.05, 0.035, 0.03]); gl.uniform1f(U.uFaceK, m.faceK || 0);
         const tx = texture(m.map); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx || white); gl.uniform1f(U.uHasMap, tx ? 1 : 0);
         gl.uniform1f(U.uCutOn, m.cut ? 1 : 0); if (m.cut) gl.uniform4fv(U.uCut, m.cut);
         const fit = scene.fit && m.zc; gl.uniform1f(U.uFit, fit ? 1 : 0);
