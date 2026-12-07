@@ -61,7 +61,8 @@ const TryOn = (() => {
     let pts = deltoidPts(B, y);
     if (y >= B.yCrotch - 0.4) pts = pts.concat(torsoPts(B, y));
     if (y < B.yCrotch + 11) pts = pts.concat(legPts(B, -1, y), legPts(B, 1, y));
-    for (const L of layers || []) { const q = L.at && L.at(y); if (q) pts = pts.concat(q); }
+    for (const L of layers || []) { const q = L.at && L.at(y); if (q) pts = pts.concat(q);
+      if (L.legAt && y < B.yCrotch + 3) for (const sd of [-1, 1]) { const ql = L.legAt(sd, y); if (ql) pts = pts.concat(ql); } } // Hosenbeine zählen zur Hülle: Mantel und langes Hemd fallen darüber
     return hull(pts);
   }
   /* Lage (für das Übereinanderziehen): liefert Querschnittspunkte bei y */
@@ -147,13 +148,24 @@ const TryOn = (() => {
     /* Körper-Netz: Stoff hängt vorne und hinten von Brust und Schulterblatt lotrecht herab. Die Mehrweite an Taille und Bauch
        geht in die Seiten, statt sich vorne wie ein Bauch (oder eine Brust) zu wölben. Nur wo der Körper selbst weiter vorsteht, gilt der Körper. */
     if (B.mx && !dress && chestIdx > 0) {
-      let zF = -1e9, zB = 1e9;
-      rows.forEach(r => { if (r.y <= B.yArm && r.y >= B.yChest - 3) PH.forEach((ff, k) => { const z = r.c[1] + Math.sin(ff) * r.r[k]; if (z > zF) zF = z; if (z < zB) zB = z; }); });
+      /* Umriss auf Brusthöhe (um die feste Mittelachse) als Lot: darunter steht der Stoff in keiner Richtung weiter ab als dort */
+      const lim = new Float32Array(N), cz0 = rows[chestIdx].c[1];
+      const hasBottom = (layers || []).some(L => L.bottom), overBottom = y => (hasBottom ? 1.0 * clamp((B.yWaist + 12 - y) / 12, 0, 1) : 0), wLow = y => clamp((y - (B.yCrotch + 2)) / 8, 0, 1); // unterhalb des Schritts (Mantel, langes Hemd) fällt der Stoff frei wie bisher; // über Hosenbund, Gürtelschlaufen und Taschen
+      rows.forEach(r => { if (r.y > B.yChest + 1.5 || r.y < B.yChest - 3) return; PH.forEach((ff, k) => { const x = Math.cos(ff) * r.r[k], z = r.c[1] + Math.sin(ff) * r.r[k] - cz0, d = Math.hypot(x, z);
+        let a = Math.atan2(z, x); if (a < 0) a += TAU; const j = Math.round(a / TAU * N) % N; if (d > lim[j]) lim[j] = d; }); });
+      for (let n = 0; n < 2; n++) for (let k = 0; k < N; k++) lim[k] = Math.max(lim[k], (lim[(k + N - 1) % N] + lim[(k + 1) % N]) / 2 * 0.99);
       const keep = loose ? 0.3 : 0.2;
-      rows.forEach(r => { if (r.y >= B.yChest - 3) return; PH.forEach((ff, k) => { const sn = Math.sin(ff); if (Math.abs(sn) < 0.05) return;
-        const z = r.c[1] + sn * r.r[k], lim = sn > 0 ? zF : zB, over = sn > 0 ? z - lim : lim - z; if (over <= 0) return;
-        const zT = sn > 0 ? lim + over * keep : lim - over * keep; r.r[k] = Math.max(r.rb[k], (zT - r.c[1]) / sn); }); });
-      smoothRows(rows, 1);
+      rows.forEach(r => { if (r.y >= B.yChest - 3) return; for (let k = 0; k < N; k++) { const over = r.r[k] - lim[k]; if (over > 0) r.r[k] = lerp(r.r[k], Math.max(r.rb[k] + (0.5 + overBottom(r.y)), lim[k] + over * keep), wLow(r.y)); } }); // über Hosenbund und Taschen etwas Abstand
+      /* Seitlich liegt der Stoff zwischen Körper und Arm: nicht breiter als bis knapp in den Ärmel hinein */
+      const armIn = []; for (let d = 0; d <= B.L; d += 1.5) { const Fr = B.armFrame(1, d), A = B.arm.sample(d); armIn.push([Fr.c[1], Fr.c[0] - Math.min(A.a, A.b) * 0.55]); }
+      rows.forEach(r => { if (r.y > B.yArm - 2 || r.y < armIn[armIn.length - 1][0]) return; let best = armIn[0]; for (const q of armIn) if (Math.abs(q[0] - r.y) < Math.abs(best[0] - r.y)) best = q;
+        const xin = best[1], w = clamp((B.yArm - 2 - r.y) / 5, 0, 1) * wLow(r.y); PH.forEach((ff, k) => { const cs = Math.abs(Math.cos(ff)); if (cs < 0.3) return; const x = cs * r.r[k]; if (x > xin) r.r[k] = Math.max(r.rb[k] + (0.3 + overBottom(r.y)), lerp(r.r[k], xin / cs, w)); }); });
+      /* Schulterkappe: nicht breiter als der Ärmel an derselben Höhe, sonst steht sie wie ein Vordach über dem Ärmel */
+      const armOut = []; for (let d = 0; d <= 16; d += 1) { const Fr = B.armFrame(1, d), A = B.arm.sample(d); armOut.push([Fr.c[1], Fr.c[0], Fr.c[2], Math.max(A.a, A.b) + t + 0.4 + (layers.some(L => !L.bottom && L.at) ? 1.1 : 0)]); }
+      rows.forEach(r => { if (r.y > armOut[0][0] || r.y < B.yArm - 3) return; let q = armOut[0]; for (const e of armOut) if (Math.abs(e[0] - r.y) < Math.abs(q[0] - r.y)) q = e;
+        PH.forEach((ff, k) => { const cs = Math.cos(ff), sn = Math.sin(ff); if (Math.abs(cs) < 0.35) return;
+          for (let n = 0; n < 24; n++) { const x = Math.abs(cs * r.r[k]), z = r.c[1] + sn * r.r[k]; if (x < q[1] - q[3] * 0.3 || Math.hypot(x - q[1], z - q[2]) <= q[3] || r.r[k] <= r.rb[k]) break; r.r[k] = Math.max(r.rb[k], r.r[k] * 0.985); } }); });
+      fill(B, rows, 2);
     }
     if (f.skirt === 'pleat') rows.forEach(r => { if (r.y < B.ySeat) r.r = r.r.map((v, k) => v * (1 + 0.02 * Math.abs(Math.sin(PH[k] * 18)))); });
     const geo = new E3D.Geo();
@@ -176,7 +188,10 @@ const TryOn = (() => {
       let G = short ? lerp(topG, topG * 0.9, d / Math.max(1, dEnd)) * (p.slot === 'dress' ? 1.2 : 1) : lerp(topG, cuffG, clamp(d / L, 0, 1));
       if (d > L) G = Math.max(G, cuffG);
       const puff = p.type === 'puffer' ? 1 + 0.035 * Math.abs(Math.sin(PI * d / 7.5)) : 1;
-      return { d, r: ring(poly, [0, 0], G, t, { round: true }).map(v => v * puff) };
+      const full = ring(poly, [0, 0], G, t, { round: true }).map(v => v * puff);
+      if (!B.mx || d > 10) return { d, r: full };
+      const tight = ring(poly, [0, 0], null, t), w = clamp((d - d0) / (10 - d0), 0, 1), ws = w * w * (3 - 2 * w); // Ärmelansatz läuft aus der Schulter heraus statt als Stufe
+      return { d, r: full.map((v, k) => lerp(Math.min(v, tight[k] + 0.4), v, ws)) };
     });
     fill(B, rows);
     const pts3 = rows.map(row => { const F = B.armFrame(s, row.d); return PH.map((f, k) => add(add(F.c, scl(F.e1, Math.cos(f) * row.r[k])), scl(F.e2, Math.sin(f) * row.r[k]))); });
@@ -236,21 +251,11 @@ const TryOn = (() => {
     const flare = f.skirt === 'pleat' ? 1.32 : f.skirt === 'aline' ? 1.3 : 1.05;
     const Gz = y => y >= B.ySeat ? lerp(g.waist, g.seat, clamp((wbY - y) / (wbY - B.ySeat), 0, 1)) : lerp(g.seat, g.seat * flare, clamp((B.ySeat - y) / Math.max(1, B.ySeat - hemY), 0, 1));
     const ys = range(wbY, hemY, Math.max(24, Math.round((wbY - hemY) / 1.7)));
-    const rows = ys.map(y => { const poly = bodyPoly(B, y, layers), c = [0, centroid(poly)[1] * 0.7]; return { y, c, r: ring(poly, c, Gz(y), y < B.yCrotch ? t + 0.8 : t) }; });
+    const cSk = [0, centroid(bodyPoly(B, B.ySeat, layers))[1] * 0.7]; // unter dem Gesäss bleibt die Mittelachse stehen, sonst entstehen Querringe
+    const rows = ys.map(y => { const poly = bodyPoly(B, y, layers), c = y < B.ySeat ? cSk : [0, centroid(poly)[1] * 0.7]; return { y, c, r: ring(poly, c, Gz(y), y < B.yCrotch ? t + 0.8 : t) }; });
     fill(B, rows);
     drape(rows, rows.findIndex(r => r.y < B.ySeat), 0.08);
     if (B.mx) { const i0 = rows.findIndex(r => r.y < B.ySeat - 4); if (i0 > 0) for (let n = 0; n < 5; n++) { const q = rows.map(r => r.r.slice()); for (let i = i0; i < rows.length - 1; i++) for (let k = 0; k < N; k++) rows[i].r[k] = (q[i - 1][k] + 2 * q[i][k] + q[i + 1][k]) / 4; } } // frei fallender Rockteil: glatt
-    /* Körper-Netz: Stoff hängt vorne und hinten von Brust und Schulterblatt lotrecht herab. Die Mehrweite an Taille und Bauch
-       geht in die Seiten, statt sich vorne wie ein Bauch (oder eine Brust) zu wölben. Nur wo der Körper selbst weiter vorsteht, gilt der Körper. */
-    if (B.mx && !dress && chestIdx > 0) {
-      let zF = -1e9, zB = 1e9;
-      rows.forEach(r => { if (r.y <= B.yArm && r.y >= B.yChest - 3) PH.forEach((ff, k) => { const z = r.c[1] + Math.sin(ff) * r.r[k]; if (z > zF) zF = z; if (z < zB) zB = z; }); });
-      const keep = loose ? 0.3 : 0.2;
-      rows.forEach(r => { if (r.y >= B.yChest - 3) return; PH.forEach((ff, k) => { const sn = Math.sin(ff); if (Math.abs(sn) < 0.05) return;
-        const z = r.c[1] + sn * r.r[k], lim = sn > 0 ? zF : zB, over = sn > 0 ? z - lim : lim - z; if (over <= 0) return;
-        const zT = sn > 0 ? lim + over * keep : lim - over * keep; r.r[k] = Math.max(r.rb[k], (zT - r.c[1]) / sn); }); });
-      smoothRows(rows, 1);
-    }
     if (f.skirt === 'pleat') rows.forEach(r => { if (r.y < B.yHip) r.r = r.r.map((v, k) => v * (1 + 0.028 * Math.abs(Math.sin(PH[k] * 20)) * clamp((B.yHip - r.y) / 10, 0, 1))); });
     const geo = new E3D.Geo();
     geo.loft(rows.map(ringPts), { v: rows.map(r => (wbY - r.y) / (wbY - hemY)), zone: ri => zoneOf(rows[ri].y, ri, rows.length, 'skirt', hemY) });
@@ -261,7 +266,11 @@ const TryOn = (() => {
   function collar(B, it, pad) {
     const p = it.p, nk = B.nk, geo = new E3D.Geo(), type = p.type, neck = p.fit.neck;
     const ringAt = (y, ex, zoff = 0) => PH.map(f => [(nk.a + ex) * Math.cos(f), y, (B.nkZ || 0) + zoff - 0.2 + (nk.b + ex) * Math.sin(f)]);
-    if (neck === 'collar' || neck === 'polo') {
+    if ((neck === 'collar' || neck === 'polo' || neck === 'stand') && pad) return null; // abstehende Kragen weggelassen: sie standen wie ein Teller vom Hals ab
+    if (neck === 'collar' || neck === 'polo' || neck === 'stand') { // Hemd und Polo: schmales Halsbündchen statt Kragen
+      const ex = 0.5 + (THICK[type] || 0.3);
+      geo.loft([ringAt(B.yNeck + 1.6, ex - 0.15, 0.1), ringAt(B.yNeck + 0.5, ex + 0.25), ringAt(B.yNeck - 0.4, ex + 0.35)], { v: [0, 0.5, 1] });
+    } else if (neck === 'collar' || neck === 'polo') {
       const ex = 0.9 + pad;
       geo.loft([ringAt(B.yNeck + 3.6, ex, 0.4), ringAt(B.yNeck + 1.5, ex + 0.1, 0.2), ringAt(B.yNeck - 0.5, ex + 0.3)], { v: [0, 0.5, 1] }); // Kragensteg
       geo.loft([ringAt(B.yNeck + 3.9, ex + 0.35, 0.4), ringAt(B.yNeck + 1.5, ex + 1.6, 0.2), ringAt(B.yNeck - 1.4, ex + 3.0, 0)], { v: [0, 0.5, 1] }); // Kragenblatt
@@ -489,16 +498,17 @@ const TryOn = (() => {
       pantsRes.pelvis.zone = pantsRes.pelvis.zone; // (Zonen bereits gesetzt)
       push(pantsRes.pelvis, pit, { map: detailTex(pit.p, 'pelvis', { wbV: +wbV.toFixed(3) }) }, 'pelvis');
       pantsRes.legs.forEach(L => push(L.geo, pit, { map: detailTex(pit.p, 'leg') }, 'leg'));
-      layers.push(pantsRes.layer, pantsRes.legLayer);
+      pantsRes.layer.bottom = true; layers.push(pantsRes.layer, pantsRes.legLayer);
     }
     if (bottom && bottom.p.type === 'skirt') {
       skirtRes = skirt(B, bottom, [], zoneFn(bottom, 'skirt'));
       push(skirtRes.geo, bottom, { map: detailTex(bottom.p, 'skirt', { wbV: +(3.4 / (B.yWaist + 0.5 - skirtRes.hemY)).toFixed(3) }) }, 'skirt');
-      layers.push(skirtRes.layer);
+      skirtRes.layer.bottom = true; layers.push(skirtRes.layer);
     }
     // Oberteil / Kleid
     let upRes = null, upSleeves = {};
     if (upper) {
+      if (outer && ['suit', 'blazer'].includes(outer.p.type) && upper.kind === 'top') upper = { ...upper, g: { ...upper.g, len: Math.min(upper.g.len, B.yNeck + 0.8 - (B.yHip + 3)) } }; // unter Sakko und Blazer ist das Oberteil eingesteckt
       upRes = upperShell(B, upper, layers, zoneFn(upper, 'upper'));
       const nk = neckOf(upper.p), len = upRes.yTop - upRes.hemY;
       const cut = nk.v ? [0.25, -1, Math.min(0.9, nk.v / len), 0.085] : null;
@@ -529,7 +539,7 @@ const TryOn = (() => {
       }
       const cg = collar(B, outer, extraT + 0.6);
       if (cg) push(cg, outer, { map: detailTex(outer.p, 'collar') }, 'collar');
-      if (nk.lapel) { // Kragen hinten
+      if (false && nk.lapel) { // Kragen hinten (weggelassen)
         const ringAt = (y, ex) => PH.map(f => [(B.nk.a + ex) * Math.cos(f), y, (B.nkZ || 0) - 0.4 + (B.nk.b + ex) * Math.sin(f)]);
         const g2 = new E3D.Geo(); g2.loft([ringAt(B.yNeck + 3.2, 1.6 + extraT), ringAt(B.yNeck + 0.5, 2.6 + extraT), ringAt(B.yNeck - 1.5, 3.6 + extraT)], { v: [0, 0.5, 1] });
         push(g2, outer, { cut: [0.25, -1, 1.5, 0.11] }, 'collar');

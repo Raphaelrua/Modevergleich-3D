@@ -117,6 +117,33 @@ Geändert wurden `js/avatar.js` und `js/tryon.js`:
 - **Von Hand geprüft (Desktop):** Mann von der Seite ohne Kleidung, mit T-Shirt, mit Jacke über T-Shirt; Frau mit Pullover von der Seite und schräg.
 - **Nicht geprüft:** Kleider (dort gilt die Änderung nicht), die übrigen Oberteile, kräftige Figuren mit grossem Bauchumfang, die berechnete Figur (dort unverändert).
 
+## Nachtrag 7 vom 6. Dezember 2026 – Kritische Kontrolle von Proportionen und Passform
+
+**Körper (Netz-Figur), am Modell nachgemessen, Startmasse:**
+
+| Mass | Mann Soll | Mann vorher | Mann jetzt | Frau Soll | Frau vorher | Frau jetzt |
+|---|---|---|---|---|---|---|
+| Breite über die Oberarme | ca. 50 (Schulterbreite 46 + 4) | 57,2 | 50,3 | ca. 43 (39 + 4) | 47,5 | 43,3 |
+| Körpergrösse in Kopfhöhen | ca. 7,5–8 | 8,4 | 7,9 | ca. 7,5–8 | 8,1 | 7,9 |
+| Brustumfang | 100 | 99 | 100 | 90 | 90 | 90 |
+| Taillenumfang | 86 | 85,7 | 85,6 | 72 | 72,7 | 72,7 |
+| Bauchumfang | 92 | 94,4 | 93,9 | 84 | 92,1 | 89,4 |
+| Hüftumfang | 96 | 94,1 | 95,3 | 94 | 98,3 | 96,8 |
+| Gesässumfang | 100 | 98,1 | 98,1 | 99 | 103 | 103 |
+
+- **Korrigiert:** Schultern schmaler, Kopf höher (vorher zu klein für den Körper), Bauch und Hüfte der Frau näher am Sollmass.
+- **Weiterhin abweichend:** Bauch der Frau rund 5 cm, Hüfte 3 cm und Gesäss 4 cm über dem eingegebenen Mass. Die schmalste Stelle des Netzes liegt rund 8 cm höher als die Taillenhöhe, mit der die Kleidung rechnet.
+
+**Kleidung:**
+
+- **Fehler behoben:** Ein Codeblock war am 6. Dezember versehentlich auch in den Rock-Code geraten; Röcke liessen sich mit der Netz-Figur nicht mehr anprobieren (Stand online bis zu diesem Nachtrag).
+- **Kragen entfernt:** Jacken, Mäntel und Sakkos haben keinen Kragen mehr; Hemd und Polo ein schmales Halsbündchen.
+- **Fall des Stoffs:** Oberteile fallen ab der Brust lotrecht (Umriss auf Brusthöhe als Grenze), seitlich liegt der Stoff zwischen Körper und Arm, die Schulterkappe ist nicht mehr breiter als der Ärmel. Unterhalb des Schritts (Mantel) fällt der Stoff frei über die Hosenbeine.
+- **Weitere Korrekturen:** Faltenrock ohne Querringe; Hemd unter Sakko und Blazer eingesteckt; Hosenbund und Gesässtaschen drücken nicht mehr durch das Hemd.
+- **Von Hand geprüft (Desktop, je vorne, schräg, seitlich, hinten):** Mann: T-Shirt+Jeans, Jacke, 2 Hemden+Chino, Anzug, Hoodie, Pullover, Polo+Steppjacke. Frau: Bluse+Faltenrock, T-Shirt+Jeansrock+Blazer, 2 Kleider, 2 Pullover, Mantel, Steppjacke. Dazu ein kräftiger Mann und eine kurvige Frau.
+- **Bekannte Schwächen:** Oberteile wirken bei eng anliegenden Armen weiterhin kräftig, weil Ärmel und Rumpf verschmelzen; Schultern von Sakko und Jacke sind kantig; die Kapuze ist eine starre Fläche; beim kräftigen Mann verschwinden die Hände teils im Jackensaum; bei der kurvigen Frau blitzt unter dem Pullover ein dunkler Streifen.
+- **Nicht geprüft:** Smartphone, die 34 automatisierten Tests, die berechnete Figur (dort gelten die Änderungen am Stoff-Fall nicht), Passform-Farben nach den Änderungen.
+
 ## Nutzertests mit Personen
 
 **Stand: noch nicht durchgeführt.** Ablauf, Aufgaben und Fragebogen stehen in `NUTZERTEST_LEITFADEN.md`. Ergebnisse hier eintragen:

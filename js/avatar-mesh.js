@@ -115,15 +115,17 @@ const AvatarMesh = (() => {
     const kh = m.head / 57.5;
     const br = F ? clamp((m.chest - m.underbust - 5) * 0.34, 0.4, 7.5) : clamp((m.chest - m.underbust - 4) * 0.12, 0, 1.8);
     /* Höhen: Knie, Schritt und Halsansatz des Avatars; Kopf in eigener Grösse */
-    const yK = [[0, 0], [0.50, B.yKnee], [0.84, B.yCrotch], [1.48, B.yNeck], [1.535, H - 21.5 * kh], [1.75, H]];
+    const hdH = Math.max(21.5 * kh, B.head.H * 0.98); // Kopfhöhe Kinn–Scheitel wie bei der berechneten Figur (das Netz allein wäre zu niedrig: Körper wirkte über 8 Köpfe hoch)
+    const yK = [[0, 0], [0.50, B.yKnee], [0.84, B.yCrotch], [1.48, B.yNeck], [1.535, H - hdH], [1.75, H]];
     const yMap = y => { let i = 0; while (i < yK.length - 2 && y > yK[i + 1][0]) i++; const a = yK[i], b = yK[i + 1]; return a[1] + (b[1] - a[1]) * (y - a[0]) / (b[0] - a[0]); };
     /* Umfänge: Verhältnis Körpermass zu Umfang des Netzes auf derselben Höhe */
-    const fSeat = m.seat / 100.5, fHip = m.hip / 92.9, fBelly = m.belly / 82.8, fWaist = m.waist / 70.5, fUnder = m.underbust / 79.1;
-    const fChest = (m.chest - (F ? 2.3 : 1.2) * br) / 86, fSh = clamp((m.shoulder / 2 - 2.5) / 17, fChest * 0.92, fChest * (F ? 1.1 : 1.2)), fNeck = clamp(m.neck / 34, 0.85, 1.25);
+    const fSeat = m.seat / 100.5, fHip = m.hip / 95.5, fBelly = m.belly / 85.5, fWaist = m.waist / 70.5, fUnder = m.underbust / 79.1;
+    const fChest = (m.chest - (F ? 2.3 : 1.2) * br) / 86, fSh = clamp((m.shoulder + 4) / 47.5, fChest * 0.9, fChest * 1.15), // Breite über die Oberarme = Schulterbreite + etwa 4 cm
+       fNeck = clamp(m.neck / 34, 0.85, 1.25);
     /* Das Netz ist eher weiblich gebaut. Männliche Figur: Becken schmaler und flacher, Brustkorb breiter, Kiefer kräftiger. */
     const hx = F ? 1 : 0.93, hz = F ? 1 : 0.97, cx = F ? 1 : 1.05, cz2 = F ? 1 : 0.96, jaw = F ? 1 : 1.07;
     const TR = Avatar.track([
-      { t: 0.80, fx: fSeat * hx, fz: fSeat * hz }, { t: 0.90, fx: fSeat * hx, fz: fSeat * hz }, { t: 0.99, fx: fHip * hx, fz: fHip }, { t: 1.05, fx: fBelly, fz: fBelly },
+      { t: 0.80, fx: fSeat * hx, fz: fSeat * hz }, { t: 0.90, fx: fSeat * hx, fz: fSeat * hz }, { t: 0.99, fx: fHip * (F ? 1 : 0.98), fz: fHip * (F ? 1 : 1.03) }, { t: 1.05, fx: fBelly, fz: fBelly },
       { t: 1.14, fx: fWaist, fz: fWaist }, { t: 1.23, fx: fUnder * cx, fz: fUnder * cz2 }, { t: 1.29, fx: fChest * cx, fz: fChest * cz2 },
       { t: 1.385, fx: fSh, fz: fChest * 0.98 }, { t: 1.44, fx: fSh, fz: (fChest + fNeck) / 2 }, { t: 1.485, fx: fNeck, fz: fNeck }, { t: 1.535, fx: kh * jaw, fz: kh }, { t: 1.60, fx: kh * jaw, fz: kh }, { t: 1.66, fx: kh, fz: kh }, { t: 1.75, fx: kh, fz: kh }]);
     const LG = Avatar.track([
